@@ -1,0 +1,208 @@
+export const BRAND_NAME = 'Ꮢᴏɴᴜᴋ Sᴍᴍ Ꮲᴀɴᴇʟ';
+export const DEVELOPER_PROFILE_URL = 'https://t.me/DevByMaruf';
+export const DEVELOPER_HANDLE = '@DevByMaruf';
+export const DEVELOPER_NAME = 'Maruf Dev </>';
+
+export const CURRENCIES = [
+  { code: 'BDT', country: 'Bangladesh', flag: '🇧🇩', symbol: '৳', rateFromBdt: 1 },
+  { code: 'USD', country: 'United States', flag: '🇺🇸', symbol: '$', rateFromBdt: 0.0082 },
+  { code: 'INR', country: 'India', flag: '🇮🇳', symbol: '₹', rateFromBdt: 0.70 },
+  { code: 'PKR', country: 'Pakistan', flag: '🇵🇰', symbol: 'Rs', rateFromBdt: 2.28 },
+  { code: 'EUR', country: 'Europe', flag: '🇪🇺', symbol: '€', rateFromBdt: 0.0076 },
+  { code: 'GBP', country: 'United Kingdom', flag: '🇬🇧', symbol: '£', rateFromBdt: 0.0065 },
+  { code: 'AED', country: 'UAE', flag: '🇦🇪', symbol: 'AED', rateFromBdt: 0.030 },
+  { code: 'SAR', country: 'Saudi Arabia', flag: '🇸🇦', symbol: 'SAR', rateFromBdt: 0.031 },
+];
+
+export const PLATFORMS = [
+  { id: 'all', name: 'All Services' },
+  { id: 'others', name: 'Discord & Others' },
+  { id: 'facebook', name: 'Facebook' },
+  { id: 'instagram', name: 'Instagram' },
+  { id: 'youtube', name: 'YouTube' },
+  { id: 'tiktok', name: 'TikTok' },
+  { id: 'telegram', name: 'Telegram' },
+  { id: 'twitter', name: 'X (Twitter)' },
+  { id: 'whatsapp', name: 'WhatsApp' },
+  { id: 'seo', name: 'Traffic & SEO' },
+  { id: 'freefire', name: 'Free Fire' },
+];
+
+// Clean 6 starter categories — Admin can Add, Edit, or Delete any Category & Service from the Admin Panel!
+export const INITIAL_CATEGORIES = [
+  {
+    id: 'cat-fb-1',
+    platform: 'facebook',
+    name: 'Facebook Followers [ Global 🌐 ] PROVIDER',
+    isNew: true,
+    isPremium: true,
+    services: [
+      { id: 101, name: 'Facebook Followers | Max 1M | Global 🌐 | Instant Start', rateBdt: 18.90, min: 10, max: 1000000, avgTime: 'Instant ⚡', isInstant: true },
+      { id: 102, name: 'Facebook Page Followers | 30 Days Non-Drop | Fast', rateBdt: 34.50, min: 100, max: 500000, avgTime: '5 মিনিট', isInstant: false },
+    ],
+  },
+  {
+    id: 'cat-yt-1',
+    platform: 'youtube',
+    name: 'YouTube Subscribers [ Fast Start ⚡ ]',
+    isNew: true,
+    isPremium: true,
+    services: [
+      { id: 201, name: 'YouTube Subscribers | Max 10K | Fast Start | No Refill', rateBdt: 3.68, min: 100, max: 10000, avgTime: '4 মিনিট', isInstant: false },
+      { id: 202, name: 'YouTube Views | High Retention | Non-Drop', rateBdt: 42.00, min: 100, max: 500000, avgTime: 'Instant ⚡', isInstant: true },
+    ],
+  },
+  {
+    id: 'cat-ig-1',
+    platform: 'instagram',
+    name: 'Instagram Followers [ High Quality - Refill ♻️ ]',
+    isNew: true,
+    isPremium: true,
+    services: [
+      { id: 301, name: 'Instagram Followers | 365 Days Refill | Super Fast', rateBdt: 28.50, min: 50, max: 500000, avgTime: 'Instant ⚡', isInstant: true },
+      { id: 302, name: 'Instagram Likes | Real Mix | Instant Start', rateBdt: 6.40, min: 20, max: 200000, avgTime: 'Instant ⚡', isInstant: true },
+    ],
+  },
+  {
+    id: 'cat-tt-1',
+    platform: 'tiktok',
+    name: 'TikTok Views & Followers [ Cheapest 🔥 ]',
+    isNew: true,
+    isPremium: false,
+    services: [
+      { id: 401, name: 'TikTok Video Views | Instant | Max 10M', rateBdt: 1.45, min: 100, max: 10000000, avgTime: 'Instant ⚡', isInstant: true },
+      { id: 402, name: 'TikTok Followers | Real Global | 30D Refill', rateBdt: 36.80, min: 50, max: 200000, avgTime: '6 মিনিট', isInstant: false },
+    ],
+  },
+  {
+    id: 'cat-tg-1',
+    platform: 'telegram',
+    name: 'Telegram Channel Members & Views [ Non Drop ]',
+    isNew: true,
+    isPremium: true,
+    services: [
+      { id: 501, name: 'Telegram Channel Members | 30 Days Non-Drop | Fast', rateBdt: 48.00, min: 50, max: 200000, avgTime: 'Instant ⚡', isInstant: true },
+      { id: 502, name: 'Telegram Post Views | Instant Delivery', rateBdt: 2.80, min: 100, max: 1000000, avgTime: 'Instant ⚡', isInstant: true },
+    ],
+  },
+  {
+    id: 'cat-wa-1',
+    platform: 'whatsapp',
+    name: 'WhatsApp - Channel Post Reactions | Cheapest',
+    isNew: true,
+    isPremium: false,
+    services: [
+      { id: 601, name: 'WhatsApp - Channel Post Reactions [❤️] 10K/Day | Instant', rateBdt: 3.43, min: 10, max: 100000, avgTime: 'Instant ⚡', isInstant: true },
+      { id: 602, name: 'WhatsApp - Channel Post Reactions [👍] 10K/Day | Instant', rateBdt: 3.43, min: 10, max: 100000, avgTime: 'Instant ⚡', isInstant: true },
+    ],
+  },
+];
+
+export const INITIAL_PAYMENT_METHODS = [
+  {
+    id: 'bkash',
+    name: 'bKash',
+    subtitle: 'Personal Send Money • Manual Approval',
+    badge: 'Popular',
+    type: 'fiat',
+    accountLabel: 'bKash Personal Number',
+    address: '01700-000000',
+    minBdt: 50,
+    rateNote: '1 BDT = ৳1.00',
+    accent: '#E2136E',
+  },
+  {
+    id: 'nagad',
+    name: 'Nagad',
+    subtitle: 'Personal Send Money • Manual Approval',
+    badge: 'Fast',
+    type: 'fiat',
+    accountLabel: 'Nagad Personal Number',
+    address: '01800-000000',
+    minBdt: 50,
+    rateNote: '1 BDT = ৳1.00',
+    accent: '#F6921E',
+  },
+  {
+    id: 'usdt_bep20',
+    name: 'USDT (BEP-20)',
+    subtitle: 'BNB Smart Chain • Manual Approval',
+    badge: 'Crypto',
+    type: 'crypto',
+    accountLabel: 'USDT BEP-20 Wallet Address',
+    address: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F',
+    minBdt: 125,
+    rateNote: '1 USDT = ৳125.00',
+    accent: '#26A17B',
+  },
+  {
+    id: 'gram_ton',
+    name: 'GRAM (TON)',
+    subtitle: 'TON Network • Manual Approval',
+    badge: 'Crypto',
+    type: 'crypto',
+    accountLabel: 'GRAM / TON Wallet Address',
+    address: 'UQDaMgqOpvhdqNXHicYl_muvjEHVkDjJRn3-2iUFKhZPn4Ck',
+    minBdt: 100,
+    rateNote: 'Live GRAM Rate (Admin Verified)',
+    accent: '#0098EA',
+  },
+];
+
+export const INITIAL_ORDERS = [
+  {
+    id: 'RNK-88421',
+    userId: '8799135330',
+    userName: 'Maruf Dev </>',
+    platform: 'youtube',
+    categoryName: 'YouTube Subscribers [ Fast Start ⚡ ]',
+    serviceId: 201,
+    serviceName: 'YouTube Subscribers | Max 10K | Fast Start | No Refill',
+    link: 'https://youtube.com/@ronuksmm',
+    quantity: 500,
+    chargeBdt: 1.84,
+    status: 'Completed',
+    createdAt: 'আজ, ৭:১৫ PM',
+  },
+  {
+    id: 'RNK-88419',
+    userId: '8799135330',
+    userName: 'Maruf Dev </>',
+    platform: 'facebook',
+    categoryName: 'Facebook Followers [ Global 🌐 ] PROVIDER',
+    serviceId: 101,
+    serviceName: 'Facebook Followers | Max 1M | Global 🌐 | Instant Start',
+    link: 'https://facebook.com/ronukpanel',
+    quantity: 1000,
+    chargeBdt: 18.90,
+    status: 'Processing',
+    createdAt: 'আজ, ৭:২৮ PM',
+  },
+];
+
+export const INITIAL_DEPOSITS = [
+  {
+    id: 'DEP-5012',
+    userId: '8799135330',
+    userName: 'Maruf Dev </>',
+    methodId: 'bkash',
+    methodName: 'bKash',
+    amountBdt: 250,
+    trxId: 'BKS9X84KLP',
+    senderInfo: '01712-345678',
+    status: 'Pending',
+    createdAt: 'আজ, ৭:৩০ PM',
+  },
+  {
+    id: 'DEP-5011',
+    userId: '8799135330',
+    userName: 'Maruf Dev </>',
+    methodId: 'usdt_bep20',
+    methodName: 'USDT (BEP-20)',
+    amountBdt: 500,
+    trxId: '0x94a8f2...e71b4c',
+    senderInfo: '4.00 USDT',
+    status: 'Approved',
+    createdAt: 'আজ, ৬:৪০ PM',
+  },
+];
