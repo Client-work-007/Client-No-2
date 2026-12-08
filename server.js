@@ -1,6 +1,7 @@
 require('dotenv').config();
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const express = require('express');
 const cors = require('cors');
 const { createClient } = require('@supabase/supabase-js');
@@ -11,11 +12,45 @@ const BRAND_NAME = 'Ꮢᴏɴᴜᴋ Sᴍᴍ Ꮲᴀɴᴇʟ';
 const SUPABASE_URL = String(process.env.SUPABASE_URL || '').trim();
 const SUPABASE_KEY = String(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 const BOT_TOKEN = String(process.env.BOT_TOKEN || '').trim();
-const APP_URL = String(process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || '').trim().replace(/\/+$/, '');
-const ADMIN_IDS = String(process.env.ADMIN_IDS || '8799135330')
-  .split(/[,\s]+/)
-  .map((s) => s.trim())
-  .filter(Boolean);
+const RAW_APP_URL = String(process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || '').trim().replace(/\/+$/, '');
+const APP_URL = (!RAW_APP_URL || RAW_APP_URL.includes('YOUR-RENDER-URL'))
+  ? 'https://ronuk-smm-panel.onrender.com'
+  : RAW_APP_URL;
+const ADMIN_USERNAME = String(process.env.ADMIN_USERNAME || 'ronukadmin').trim();
+const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || 'Ronuk@2026#Admin').trim();
+const ADMIN_SECRET_PATH = '/rnk-admin-vault-99x';
+const TOKEN_SIGN_SECRET = crypto
+  .createHash('sha256')
+  .update(`${BOT_TOKEN || 'ronuk'}:${ADMIN_PASSWORD}:vault_v1`)
+  .digest('hex');
+
+function signAdminToken(username) {
+  const payload = Buffer.from(JSON.stringify({ u: username, exp: Date.now() + 7 * 24 * 3600 * 1000 })).toString('base64url');
+  const sig = crypto.createHmac('sha256', TOKEN_SIGN_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifyAdminToken(token) {
+  try {
+    const [payload, sig] = String(token || '').split('.');
+    if (!payload || !sig) return false;
+    const expected = crypto.createHmac('sha256', TOKEN_SIGN_SECRET).update(payload).digest('base64url');
+    if (sig !== expected) return false;
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return Boolean(parsed && parsed.exp > Date.now());
+  } catch (_) {
+    return false;
+  }
+}
+
+function requireAdminAuth(req, res, next) {
+  const auth = String(req.headers.authorization || '');
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  if (!verifyAdminToken(token)) {
+    return res.status(401).json({ error: 'Unauthorized — Admin login required' });
+  }
+  return next();
+}
 
 const supabase = (SUPABASE_URL && SUPABASE_KEY)
   ? createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } })
@@ -261,20 +296,32 @@ if (BOT_TOKEN) {
     }).catch(() => {});
   });
 
-  // Bind Private Order & Deposit Channels directly from Telegram Channel posts!
-  bot.on('channel_post', async (msg) => {
-    const text = String(msg.text || '').trim().toLowerCase();
-    const channelId = String(msg.chat.id);
-    if (text === '/setorderchannel') {
+  // Bind Private Order & Deposit Channels directly from Telegram Channel posts OR group messages!
+  const handleChannelBindCommand = async (msg) => {
+    const rawText = String(msg?.text || '').trim().toLowerCase().split('@')[0];
+    const channelId = String(msg?.chat?.id || '');
+    if (!channelId || !rawText) return;
+
+    if (rawText === '/setorderchannel' || rawText === '/setorderchanel' || rawText === '/setorder') {
       const s = getSettings();
       await dbSet('settings', 'main', { ...s, orderChannelId: channelId });
-      bot.sendMessage(channelId, `✅ <b>Order Channel Linked!</b>\n🆔 ID: <code>${channelId}</code>`, { parse_mode: 'HTML' }).catch(() => {});
-    } else if (text === '/setdepositchannel') {
+      bot.sendMessage(
+        channelId,
+        `✅ <b>Order Request Channel সফলভাবে লিংক হয়েছে!</b>\n🆔 Channel ID: <code>${channelId}</code>\n\nএখন থেকে সব নতুন অর্ডার এখানে Accept / Reject বাটনসহ আসবে।`,
+        { parse_mode: 'HTML' }
+      ).catch(() => {});
+    } else if (rawText === '/setdepositchannel' || rawText === '/setdepositchanel' || rawText === '/setdeposit') {
       const s = getSettings();
       await dbSet('settings', 'main', { ...s, depositChannelId: channelId });
-      bot.sendMessage(channelId, `✅ <b>Deposit Request Channel Linked!</b>\n🆔 ID: <code>${channelId}</code>`, { parse_mode: 'HTML' }).catch(() => {});
+      bot.sendMessage(
+        channelId,
+        `✅ <b>Deposit Request Channel সফলভাবে লিংক হয়েছে!</b>\n🆔 Channel ID: <code>${channelId}</code>\n\nএখন থেকে সব নতুন ডিপোজিট রিকোয়েস্ট এখানে Confirm / Reject বাটনসহ আসবে।`,
+        { parse_mode: 'HTML' }
+      ).catch(() => {});
     }
-  });
+  };
+  bot.on('channel_post', handleChannelBindCommand);
+  bot.on('message', handleChannelBindCommand);
 
   // Handle Inline Approve / Reject Buttons in Deposit & Order Private Channels
   bot.on('callback_query', async (query) => {
@@ -523,7 +570,6 @@ app.get('/api/bootstrap', async (req, res) => {
     res.json({
       success: true,
       user,
-      isAdmin: ADMIN_IDS.includes(userId),
       categories,
       orders: userOrders,
       deposits: userDeposits,
@@ -622,7 +668,18 @@ app.post('/api/deposits', async (req, res) => {
   }
 });
 
-// ==================== ADMIN APIs ====================
+// ==================== SECURE ADMIN AUTH & APIs ====================
+app.post('/api/admin/login', (req, res) => {
+  const username = String(req.body?.username || '').trim();
+  const password = String(req.body?.password || '').trim();
+  if (username === ADMIN_USERNAME && password === ADMIN_PASSWORD) {
+    return res.json({ success: true, token: signAdminToken(username), username });
+  }
+  return res.status(401).json({ error: 'ভুল ইউজারনেম অথবা পাসওয়ার্ড!' });
+});
+
+app.use('/api/admin', requireAdminAuth);
+
 app.get('/api/admin/overview', (req, res) => {
   const settings = getSettings();
   const categories = Array.from(memStore.categories.values());

@@ -43,6 +43,8 @@ import {
 } from './components/UserPages';
 import AdminPanel from './components/AdminPanel';
 
+const ADMIN_SECRET_PATH = '/rnk-admin-vault-99x';
+
 function resolveTelegramUser() {
   try {
     const tg = window?.Telegram?.WebApp;
@@ -74,7 +76,25 @@ async function apiJson(url, options = {}) {
 
 export default function App() {
   const tgUser = useMemo(() => resolveTelegramUser(), []);
-  const [isAdminMode, setIsAdminMode] = useState(false);
+  const isSecretAdminRoute = useMemo(() => {
+    try {
+      return window.location.pathname.replace(/\/+$/, '') === ADMIN_SECRET_PATH;
+    } catch (_) {
+      return false;
+    }
+  }, []);
+  const [adminToken, setAdminToken] = useState(() => {
+    try {
+      return sessionStorage.getItem('rnk_admin_token') || '';
+    } catch (_) {
+      return '';
+    }
+  });
+  const [loginUser, setLoginUser] = useState('');
+  const [loginPass, setLoginPass] = useState('');
+  const [loginErr, setLoginErr] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+
   const [activeTab, setActiveTab] = useState('home');
   const [selectedCurrency, setSelectedCurrency] = useState(CURRENCIES[0]);
   const [showCurrencyMenu, setShowCurrencyMenu] = useState(false);
@@ -91,7 +111,8 @@ export default function App() {
   const [totalSpentBdt, setTotalSpentBdt] = useState(0);
   const [orderChannelId, setOrderChannelId] = useState('');
   const [depositChannelId, setDepositChannelId] = useState('');
-  const [isAdminUser, setIsAdminUser] = useState(true);
+
+  const adminHeaders = () => (adminToken ? { Authorization: `Bearer ${adminToken}` } : {});
 
   const loadBootstrap = async () => {
     try {
@@ -113,16 +134,19 @@ export default function App() {
         }
         setOrderChannelId(data.orderChannelId || '');
         setDepositChannelId(data.depositChannelId || '');
-        if (data.isAdmin !== undefined) setIsAdminUser(Boolean(data.isAdmin));
       }
     } catch (_) {
       // Offline preview fallback keeps starter UI working
     }
   };
 
-  const loadAdminOverview = async () => {
+  const loadAdminOverview = async (overrideToken) => {
+    const tk = overrideToken || adminToken;
+    if (!tk) return;
     try {
-      const data = await apiJson('/api/admin/overview');
+      const data = await apiJson('/api/admin/overview', {
+        headers: { Authorization: `Bearer ${tk}` },
+      });
       if (data?.success) {
         if (Array.isArray(data.categories)) setCategories(data.categories);
         if (Array.isArray(data.orders)) setAdminOrders(data.orders);
@@ -131,17 +155,21 @@ export default function App() {
         setOrderChannelId(data.orderChannelId || '');
         setDepositChannelId(data.depositChannelId || '');
       }
-    } catch (_) {}
+    } catch (err) {
+      if (String(err?.message || '').includes('401') || String(err?.message || '').includes('Unauthorized')) {
+        sessionStorage.removeItem('rnk_admin_token');
+        setAdminToken('');
+      }
+    }
   };
 
   useEffect(() => {
-    loadBootstrap();
-  }, []);
-
-  useEffect(() => {
-    if (isAdminMode) loadAdminOverview();
-    else loadBootstrap();
-  }, [isAdminMode]);
+    if (isSecretAdminRoute) {
+      if (adminToken) loadAdminOverview(adminToken);
+    } else {
+      loadBootstrap();
+    }
+  }, [isSecretAdminRoute, adminToken]);
 
   // Home Page Order State
   const [selectedPlatform, setSelectedPlatform] = useState('all');
@@ -356,45 +384,46 @@ export default function App() {
 
   const handleSaveCategoryApi = async (mode, data) => {
     if (mode === 'add') {
-      await apiJson('/api/admin/categories', { method: 'POST', body: JSON.stringify(data) });
+      await apiJson('/api/admin/categories', { method: 'POST', headers: adminHeaders(), body: JSON.stringify(data) });
     } else {
-      await apiJson(`/api/admin/categories/${encodeURIComponent(data.id)}`, { method: 'PUT', body: JSON.stringify(data) });
+      await apiJson(`/api/admin/categories/${encodeURIComponent(data.id)}`, { method: 'PUT', headers: adminHeaders(), body: JSON.stringify(data) });
     }
     await loadAdminOverview();
   };
 
   const handleDeleteCategoryApi = async (catId) => {
-    await apiJson(`/api/admin/categories/${encodeURIComponent(catId)}`, { method: 'DELETE' });
+    await apiJson(`/api/admin/categories/${encodeURIComponent(catId)}`, { method: 'DELETE', headers: adminHeaders() });
     await loadAdminOverview();
   };
 
   const handleSaveServiceApi = async (mode, categoryId, data) => {
     if (mode === 'add') {
-      await apiJson(`/api/admin/categories/${encodeURIComponent(categoryId)}/services`, { method: 'POST', body: JSON.stringify(data) });
+      await apiJson(`/api/admin/categories/${encodeURIComponent(categoryId)}/services`, { method: 'POST', headers: adminHeaders(), body: JSON.stringify(data) });
     } else {
-      await apiJson(`/api/admin/categories/${encodeURIComponent(categoryId)}/services/${encodeURIComponent(data.originalId)}`, { method: 'PUT', body: JSON.stringify(data) });
+      await apiJson(`/api/admin/categories/${encodeURIComponent(categoryId)}/services/${encodeURIComponent(data.originalId)}`, { method: 'PUT', headers: adminHeaders(), body: JSON.stringify(data) });
     }
     await loadAdminOverview();
   };
 
   const handleDeleteServiceApi = async (categoryId, srvId) => {
-    await apiJson(`/api/admin/categories/${encodeURIComponent(categoryId)}/services/${encodeURIComponent(srvId)}`, { method: 'DELETE' });
+    await apiJson(`/api/admin/categories/${encodeURIComponent(categoryId)}/services/${encodeURIComponent(srvId)}`, { method: 'DELETE', headers: adminHeaders() });
     await loadAdminOverview();
   };
 
   const handleApproveDeposit = async (depId) => {
-    await apiJson(`/api/admin/deposits/${encodeURIComponent(depId)}/approve`, { method: 'POST' });
+    await apiJson(`/api/admin/deposits/${encodeURIComponent(depId)}/approve`, { method: 'POST', headers: adminHeaders() });
     await loadAdminOverview();
   };
 
   const handleRejectDeposit = async (depId) => {
-    await apiJson(`/api/admin/deposits/${encodeURIComponent(depId)}/reject`, { method: 'POST' });
+    await apiJson(`/api/admin/deposits/${encodeURIComponent(depId)}/reject`, { method: 'POST', headers: adminHeaders() });
     await loadAdminOverview();
   };
 
   const handleUpdateOrderStatus = async (orderId, nextStatus) => {
     await apiJson(`/api/admin/orders/${encodeURIComponent(orderId)}/status`, {
       method: 'POST',
+      headers: adminHeaders(),
       body: JSON.stringify({ status: nextStatus }),
     });
     await loadAdminOverview();
@@ -403,19 +432,114 @@ export default function App() {
   const handleUpdatePaymentMethod = async (methodId, newAddress) => {
     const next = paymentMethods.map((m) => (m.id === methodId ? { ...m, address: newAddress } : m));
     setPaymentMethods(next);
-    await apiJson('/api/admin/settings', { method: 'POST', body: JSON.stringify({ paymentMethods: next }) });
+    await apiJson('/api/admin/settings', { method: 'POST', headers: adminHeaders(), body: JSON.stringify({ paymentMethods: next }) });
   };
 
   const handleSaveChannels = async ({ orderChannelId: oId, depositChannelId: dId }) => {
     await apiJson('/api/admin/settings', {
       method: 'POST',
+      headers: adminHeaders(),
       body: JSON.stringify({ orderChannelId: oId, depositChannelId: dId }),
     });
     setOrderChannelId(oId);
     setDepositChannelId(dId);
   };
 
-  if (isAdminMode) {
+  const handleAdminLoginSubmit = async (e) => {
+    e.preventDefault();
+    setLoginErr('');
+    setLoginLoading(true);
+    try {
+      const res = await apiJson('/api/admin/login', {
+        method: 'POST',
+        body: JSON.stringify({ username: loginUser.trim(), password: loginPass }),
+      });
+      if (res?.token) {
+        sessionStorage.setItem('rnk_admin_token', res.token);
+        setAdminToken(res.token);
+        await loadAdminOverview(res.token);
+      }
+    } catch (err) {
+      setLoginErr(err.message || 'লগইন ব্যর্থ হয়েছে!');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleAdminLogout = () => {
+    sessionStorage.removeItem('rnk_admin_token');
+    setAdminToken('');
+  };
+
+  if (isSecretAdminRoute) {
+    if (!adminToken) {
+      return (
+        <div className="min-h-screen w-full flex items-center justify-center p-4 bg-gradient-to-b from-[#0B1120] via-[#131C38] to-[#0F172A]">
+          <form
+            onSubmit={handleAdminLoginSubmit}
+            className="w-full max-w-[380px] rounded-[28px] bg-white/95 p-6 shadow-2xl border border-indigo-200/50 space-y-4"
+          >
+            <div className="text-center space-y-1.5">
+              <div className="w-16 h-16 mx-auto rounded-2xl p-[2px] bg-gradient-to-br from-indigo-600 to-cyan-400 shadow-lg">
+                <img src="/ronuk-logo.jpg" alt={BRAND_NAME} className="w-full h-full rounded-[14px] object-cover" />
+              </div>
+              <span className="inline-block mt-2 px-3 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-black uppercase tracking-wider">
+                SECURE ADMIN VAULT
+              </span>
+              <h1 className="text-[19px] font-black text-slate-900">{BRAND_NAME}</h1>
+              <p className="text-[11.5px] font-semibold text-slate-500">
+                অ্যাডমিন প্যানেলে প্রবেশ করতে ইউজারনেম ও পাসওয়ার্ড দিন
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              <div>
+                <label className="block text-[10.5px] font-extrabold text-slate-600 uppercase mb-1">
+                  Admin Username
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={loginUser}
+                  onChange={(e) => setLoginUser(e.target.value)}
+                  placeholder="Enter admin username"
+                  className="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-indigo-200 focus:border-indigo-600 focus:outline-none text-[13px] font-bold text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-[10.5px] font-extrabold text-slate-600 uppercase mb-1">
+                  Admin Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={loginPass}
+                  onChange={(e) => setLoginPass(e.target.value)}
+                  placeholder="Enter admin password"
+                  className="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-indigo-200 focus:border-indigo-600 focus:outline-none text-[13px] font-bold text-slate-900"
+                />
+              </div>
+            </div>
+
+            {loginErr && (
+              <p className="text-[12px] font-bold text-rose-600 bg-rose-50 px-3 py-2 rounded-xl border border-rose-200 text-center">
+                {loginErr}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={loginLoading}
+              className="w-full h-12 rounded-2xl text-white font-black text-[13.5px] cursor-pointer active:scale-[0.98] transition disabled:opacity-60"
+              style={{ background: 'linear-gradient(100deg, #312E81 0%, #4F46E5 50%, #0EA5E9 100%)' }}
+            >
+              {loginLoading ? 'Verifying...' : '🔐 Login to Admin Vault'}
+            </button>
+          </form>
+        </div>
+      );
+    }
+
     return (
       <AdminPanel
         categories={categories}
@@ -433,7 +557,7 @@ export default function App() {
         orderChannelId={orderChannelId}
         depositChannelId={depositChannelId}
         onSaveChannels={handleSaveChannels}
-        onExitAdmin={() => setIsAdminMode(false)}
+        onExitAdmin={handleAdminLogout}
       />
     );
   }
@@ -465,19 +589,8 @@ export default function App() {
               </span>
             </div>
 
-            {/* Right Controls: Admin Switch + Bell + Currency */}
-            <div className="flex items-center gap-1.5 relative shrink-0" ref={currencyMenuRef}>
-              {isAdminUser && (
-                <button
-                  type="button"
-                  onClick={() => setIsAdminMode(true)}
-                  title="Open Mobile Admin Panel"
-                  className="h-8 px-2.5 rounded-full bg-cyan-400/20 hover:bg-cyan-400/35 border border-cyan-300/45 text-cyan-100 text-[10px] font-black flex items-center gap-1 active:scale-95 transition cursor-pointer"
-                >
-                  <ShieldCheck size={12} />
-                  <span>Admin</span>
-                </button>
-              )}
+            {/* Right Controls: Bell + Currency (No Admin Button exposed to Users!) */}
+            <div className="flex items-center gap-2 relative shrink-0" ref={currencyMenuRef}>
 
               <button
                 type="button"
@@ -587,7 +700,7 @@ export default function App() {
         )}
 
         {/* ==================== MAIN SCROLLABLE CONTENT ==================== */}
-        <main className="relative z-10 flex-1 px-3.5 pt-3.5 pb-28 space-y-4">
+        <main key={activeTab} className="relative z-10 flex-1 px-3.5 pt-3.5 pb-28 space-y-4 animate-tab-in">
           {activeTab === 'home' && (
             <>
               {/* 1. RONUK HERO BANNER */}
@@ -1099,7 +1212,6 @@ export default function App() {
               orders={orders}
               formatPrice={formatPrice}
               onNavigate={(t) => setActiveTab(t)}
-              onOpenAdmin={() => setIsAdminMode(true)}
             />
           )}
         </main>
@@ -1159,16 +1271,32 @@ export default function App() {
           </div>
         )}
 
-        {/* ==================== GLOSSY 3D INDIGO-CYAN FLOATING BOTTOM NAV ==================== */}
+        {/* ==================== GLOSSY 3D INDIGO-CYAN FLOATING BOTTOM NAV (SOFT SLIDING PILL) ==================== */}
         <nav className="fixed bottom-2.5 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-18px)] max-w-[412px]">
           <div
-            className="relative h-[64px] px-2 rounded-[26px] grid grid-cols-5 items-center border border-white/35"
+            className="relative h-[64px] px-2 rounded-[26px] grid grid-cols-5 items-center border border-white/35 overflow-visible"
             style={{
               background: 'linear-gradient(135deg, #312E81 0%, #4F46E5 52%, #0EA5E9 100%)',
               boxShadow:
                 '0 14px 30px -8px rgba(67,56,202,0.62), inset 0 1.5px 0 rgba(255,255,255,0.45)',
             }}
           >
+            {/* Soft Sliding Glass Pill Indicator */}
+            {(() => {
+              const tabOrder = ['orders', 'premium', 'home', 'funds', 'settings'];
+              const idx = Math.max(0, tabOrder.indexOf(activeTab));
+              return (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1.5 bottom-1.5 rounded-[20px] bg-white/18 backdrop-blur-md border border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  style={{
+                    width: 'calc((100% - 16px) / 5)',
+                    left: `calc(8px + ${idx} * ((100% - 16px) / 5))`,
+                    opacity: activeTab === 'home' ? 0 : 1,
+                  }}
+                />
+              );
+            })()}
             {[
               { id: 'orders', label: 'ORDERS', icon: FileText },
               { id: 'premium', label: 'PREMIUM', icon: Crown },
@@ -1185,13 +1313,13 @@ export default function App() {
                     key={item.id}
                     type="button"
                     onClick={() => setActiveTab(item.id)}
-                    className="relative flex flex-col items-center justify-center -mt-4 cursor-pointer active:scale-95 transition"
+                    className="relative z-10 flex flex-col items-center justify-center -mt-4 cursor-pointer active:scale-95 transition-transform duration-300"
                   >
                     <span
-                      className={`w-[54px] h-[54px] rounded-full flex items-center justify-center border-2 border-white/85 transition ${
+                      className={`w-[54px] h-[54px] rounded-full flex items-center justify-center border-2 border-white/85 transition-all duration-300 ease-out ${
                         isAct
-                          ? 'shadow-[0_10px_24px_-4px_rgba(14,165,233,0.75)]'
-                          : 'opacity-90'
+                          ? 'scale-105 shadow-[0_10px_24px_-4px_rgba(14,165,233,0.8)]'
+                          : 'scale-95 opacity-90'
                       }`}
                       style={{
                         background:
@@ -1212,8 +1340,8 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`flex flex-col items-center justify-center gap-1 py-1 rounded-2xl transition cursor-pointer active:scale-92 ${
-                    isAct ? 'text-white scale-[1.05]' : 'text-white/78 hover:text-white'
+                  className={`relative z-10 flex flex-col items-center justify-center gap-1 py-1 rounded-2xl transition-all duration-300 ease-out cursor-pointer active:scale-92 ${
+                    isAct ? 'text-white -translate-y-0.5 scale-[1.04]' : 'text-white/78 hover:text-white'
                   }`}
                 >
                   <Icon size={19} strokeWidth={isAct ? 2.6 : 2.1} />

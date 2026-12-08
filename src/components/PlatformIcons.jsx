@@ -26,9 +26,9 @@ export function PlatformBadgeIcon({ platform, size = 28, active = false }) {
     case 'facebook':
       return (
         <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
-          <circle cx="16" cy="16" r="15" fill={active ? '#FFFFFF' : '#1877F2'} />
+          <circle cx="16" cy="16" r="14.5" fill={active ? '#FFFFFF' : '#1877F2'} />
           <path
-            d="M20.6 16.9L21.3 12.6H17.2V9.8C17.2 8.6 17.8 7.5 19.6 7.5H21.5V3.8C21.5 3.8 19.8 3.5 18.2 3.5C14.8 3.5 12.6 5.6 12.6 9.3V12.6H8.8V16.9H12.6V27.4C13.7 27.6 14.8 27.7 16 27.7C17.2 27.7 18.3 27.6 19.4 27.4V16.9H20.6Z"
+            d="M17.5 25V17.1H20.1L20.5 14H17.5V12.1C17.5 11.2 17.8 10.6 19.1 10.6H20.6V7.8C20.3 7.8 19.3 7.7 18.2 7.7C15.8 7.7 14.2 9.1 14.2 11.8V14H11.6V17.1H14.2V25H17.5Z"
             fill={active ? '#1877F2' : '#FFFFFF'}
           />
         </svg>

@@ -845,7 +845,6 @@ export function SettingsPage({
         )}
         {menuRow(<Heart size={18} />, 'ফেভারিট সার্ভিসেস', 'পছন্দের সার্ভিসগুলো দেখুন', () => onNavigate('home'))}
         {menuRow(<Code2 size={18} />, 'ডেভেলপার তথ্য', `Developed by ${DEVELOPER_HANDLE}`, () => setShowDevModal(true))}
-        {menuRow(<ShieldCheck size={18} />, 'Admin Panel (Demo Switch)', 'A to Z Mobile Admin Control', onOpenAdmin)}
       </div>
 
       {/* Developer Profile Modal (Clicking opens https://t.me/DevByMaruf!) */}

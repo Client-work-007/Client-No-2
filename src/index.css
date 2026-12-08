@@ -39,3 +39,11 @@
 .fab-pulse {
   animation: pulseRing 2.4s infinite;
 }
+
+@keyframes tabFadeIn {
+  0% { opacity: 0; transform: translateY(8px) scale(0.99); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-tab-in {
+  animation: tabFadeIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}

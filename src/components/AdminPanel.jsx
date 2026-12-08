@@ -115,7 +115,7 @@ export default function AdminPanel({
               className="h-9 px-3 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[11px] font-extrabold flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0"
             >
               <ArrowLeft size={13} />
-              <span>User App</span>
+              <span>Logout</span>
             </button>
           </div>
         </header>
