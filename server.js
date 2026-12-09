@@ -158,8 +158,8 @@ const DEFAULT_CATEGORIES = [
 const DEFAULT_PAYMENT_METHODS = [
   { id: 'bkash', name: 'bKash', subtitle: 'Personal Send Money • Manual Approval', badge: 'Popular', type: 'fiat', accountLabel: 'bKash Personal Number', address: '01700-000000', minBdt: 50, rateNote: '1 BDT = ৳1.00', accent: '#E2136E' },
   { id: 'nagad', name: 'Nagad', subtitle: 'Personal Send Money • Manual Approval', badge: 'Fast', type: 'fiat', accountLabel: 'Nagad Personal Number', address: '01800-000000', minBdt: 50, rateNote: '1 BDT = ৳1.00', accent: '#F6921E' },
-  { id: 'usdt_bep20', name: 'USDT (BEP-20)', subtitle: 'BNB Smart Chain • Manual Approval', badge: 'Crypto', type: 'crypto', accountLabel: 'USDT BEP-20 Wallet Address', address: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F', minBdt: 125, rateNote: '1 USDT = ৳125.00', accent: '#26A17B' },
-  { id: 'gram_ton', name: 'GRAM (TON)', subtitle: 'TON Network • Manual Approval', badge: 'Crypto', type: 'crypto', accountLabel: 'GRAM / TON Wallet Address', address: 'UQDaMgqOpvhdqNXHicYl_muvjEHVkDjJRn3-2iUFKhZPn4Ck', minBdt: 100, rateNote: 'Live GRAM Rate (Admin Verified)', accent: '#0098EA' },
+  { id: 'usdt_bep20', name: 'USDT (BEP-20)', subtitle: 'BNB Smart Chain • Auto-Deposit ⚡', badge: 'Auto', type: 'crypto', accountLabel: 'USDT BEP-20 Wallet Address', address: '0x69B5684C1B02F0a930B3372a832370a2CD682B35', minBdt: 125, rateNote: '1 USDT = ৳125.00', accent: '#26A17B' },
+  { id: 'gram_ton', name: 'GRAM (TON)', subtitle: 'TON Network • Auto-Deposit ⚡', badge: 'Auto', type: 'crypto', accountLabel: 'GRAM / TON Wallet Address', address: 'UQDXy7XLX29M2M6eK9aj2P1QaPw_EkMmy9SYnL0XJui3ltJ5', minBdt: 100, rateNote: '1 GRAM = ৳2.50 (Auto Verified)', accent: '#0098EA' },
 ];
 
 const DEFAULT_PREMIUM_PRODUCTS = [
@@ -914,9 +914,9 @@ async function trustpayRequest(method, endpoint, body = null) {
     'X-API-Key': TRUSTPAY_API_KEY,
     'Content-Type': 'application/json',
   };
-  if (TRUSTPAY_WEBHOOK_SECRET) {
+  if (TRUSTPAY_WEBHOOK_SECRET && body) {
     const timestamp = String(Date.now());
-    const payloadStr = body ? JSON.stringify(body) : '{}';
+    const payloadStr = JSON.stringify(body);
     const sig = crypto
       .createHmac('sha256', TRUSTPAY_WEBHOOK_SECRET)
       .update(`${timestamp}.${payloadStr}`)
