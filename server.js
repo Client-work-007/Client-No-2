@@ -311,12 +311,16 @@ async function initStore() {
 
   // Seed default settings if empty
   const existingSettings = memStore.settings.get('main') || {};
+  const liveUsdtRate = Number(existingSettings.usdtRateBdt) > 0 ? Number(existingSettings.usdtRateBdt) : USDT_RATE_BDT;
+  const liveGramRate = Number(existingSettings.gramRateBdt) > 0 ? Number(existingSettings.gramRateBdt) : GRAM_RATE_BDT;
   const mergedSettings = {
     paymentMethods: Array.isArray(existingSettings.paymentMethods) && existingSettings.paymentMethods.length > 0
       ? existingSettings.paymentMethods
       : DEFAULT_PAYMENT_METHODS,
     orderChannelId: String(existingSettings.orderChannelId || process.env.ORDER_CHANNEL_ID || '').trim(),
     depositChannelId: String(existingSettings.depositChannelId || process.env.DEPOSIT_CHANNEL_ID || '').trim(),
+    usdtRateBdt: liveUsdtRate,
+    gramRateBdt: liveGramRate,
   };
   await dbSet('settings', 'main', mergedSettings);
 }
@@ -326,6 +330,16 @@ function getSettings() {
     paymentMethods: DEFAULT_PAYMENT_METHODS,
     orderChannelId: String(process.env.ORDER_CHANNEL_ID || '').trim(),
     depositChannelId: String(process.env.DEPOSIT_CHANNEL_ID || '').trim(),
+    usdtRateBdt: USDT_RATE_BDT,
+    gramRateBdt: GRAM_RATE_BDT,
+  };
+}
+
+function getLiveRates() {
+  const s = getSettings();
+  return {
+    usdtRateBdt: Number(s.usdtRateBdt) > 0 ? Number(s.usdtRateBdt) : USDT_RATE_BDT,
+    gramRateBdt: Number(s.gramRateBdt) > 0 ? Number(s.gramRateBdt) : GRAM_RATE_BDT,
   };
 }
 
@@ -746,8 +760,7 @@ app.get('/api/bootstrap', async (req, res) => {
       leaderboard,
       botStats,
       cryptoRates: {
-        usdtRateBdt: USDT_RATE_BDT,
-        gramRateBdt: GRAM_RATE_BDT,
+        ...getLiveRates(),
         trustpayEnabled: Boolean(TRUSTPAY_API_KEY),
       },
     });
@@ -979,9 +992,10 @@ app.post('/api/trustpay/deposit/init', async (req, res) => {
   if (!out.ok) {
     return res.status(out.status || 400).json({ error: out.error, code: out.data?.code });
   }
+  const { usdtRateBdt, gramRateBdt } = getLiveRates();
   return res.json({
     ...out.data,
-    rateBdt: asset === 'USDT' ? USDT_RATE_BDT : GRAM_RATE_BDT,
+    rateBdt: asset === 'USDT' ? usdtRateBdt : gramRateBdt,
   });
 });
 
@@ -1017,7 +1031,8 @@ app.post('/api/trustpay/deposit/verify-gram', async (req, res) => {
     }
 
     const cryptoAmt = Number(d.amount || 0);
-    const amountBdt = roundBdt(cryptoAmt * GRAM_RATE_BDT);
+    const { gramRateBdt } = getLiveRates();
+    const amountBdt = roundBdt(cryptoAmt * gramRateBdt);
     const user = await getOrCreateUser(uid, userName);
     user.balanceBdt = roundBdt((user.balanceBdt || 0) + amountBdt);
     user.totalDepositBdt = roundBdt((user.totalDepositBdt || 0) + amountBdt);
@@ -1107,7 +1122,8 @@ app.post('/api/trustpay/deposit/verify-usdt', async (req, res) => {
     }
 
     const cryptoAmt = Number(d.amount || 0);
-    const amountBdt = roundBdt(cryptoAmt * USDT_RATE_BDT);
+    const { usdtRateBdt } = getLiveRates();
+    const amountBdt = roundBdt(cryptoAmt * usdtRateBdt);
     const user = await getOrCreateUser(uid, userName);
     user.balanceBdt = roundBdt((user.balanceBdt || 0) + amountBdt);
     user.totalDepositBdt = roundBdt((user.totalDepositBdt || 0) + amountBdt);
@@ -1181,7 +1197,8 @@ app.post('/api/trustpay/withdraw', async (req, res) => {
       return res.status(400).json({ error: 'asset must be GRAM or USDT' });
     }
 
-    const rate = asset === 'USDT' ? USDT_RATE_BDT : GRAM_RATE_BDT;
+    const { usdtRateBdt, gramRateBdt } = getLiveRates();
+    const rate = asset === 'USDT' ? usdtRateBdt : gramRateBdt;
     const costBdt = roundBdt(amount * rate);
     const user = await getOrCreateUser(uid, userName);
     if (user.balanceBdt < costBdt) {
@@ -1270,6 +1287,10 @@ app.get('/api/admin/overview', (req, res) => {
     paymentMethods: settings.paymentMethods,
     orderChannelId: settings.orderChannelId,
     depositChannelId: settings.depositChannelId,
+    cryptoRates: {
+      ...getLiveRates(),
+      trustpayEnabled: Boolean(TRUSTPAY_API_KEY),
+    },
     totalUsers: memStore.users.size,
   });
 });
@@ -1541,13 +1562,29 @@ app.post('/api/admin/orders/:id/status', async (req, res) => {
 
 app.post('/api/admin/settings', async (req, res) => {
   const current = getSettings();
+  const nextUsdt = req.body?.usdtRateBdt !== undefined && Number(req.body.usdtRateBdt) > 0
+    ? roundBdt(req.body.usdtRateBdt)
+    : (Number(current.usdtRateBdt) > 0 ? Number(current.usdtRateBdt) : USDT_RATE_BDT);
+  const nextGram = req.body?.gramRateBdt !== undefined && Number(req.body.gramRateBdt) > 0
+    ? roundBdt(req.body.gramRateBdt)
+    : (Number(current.gramRateBdt) > 0 ? Number(current.gramRateBdt) : GRAM_RATE_BDT);
+
+  const baseMethods = Array.isArray(req.body?.paymentMethods) ? req.body.paymentMethods : current.paymentMethods;
+  const syncedMethods = (baseMethods || []).map((m) => {
+    if (m.id === 'usdt_bep20') return { ...m, rateNote: `1 USDT = ৳${nextUsdt.toFixed(2)}` };
+    if (m.id === 'gram_ton') return { ...m, rateNote: `1 GRAM = ৳${nextGram.toFixed(2)} (Auto)` };
+    return m;
+  });
+
   const next = {
-    paymentMethods: Array.isArray(req.body?.paymentMethods) ? req.body.paymentMethods : current.paymentMethods,
+    paymentMethods: syncedMethods,
     orderChannelId: req.body?.orderChannelId !== undefined ? String(req.body.orderChannelId).trim() : current.orderChannelId,
     depositChannelId: req.body?.depositChannelId !== undefined ? String(req.body.depositChannelId).trim() : current.depositChannelId,
+    usdtRateBdt: nextUsdt,
+    gramRateBdt: nextGram,
   };
   await dbSet('settings', 'main', next);
-  res.json({ success: true, settings: next });
+  res.json({ success: true, settings: next, cryptoRates: { usdtRateBdt: nextUsdt, gramRateBdt: nextGram, trustpayEnabled: Boolean(TRUSTPAY_API_KEY) } });
 });
 
 // ==================== ADMIN TRUSTPAY BALANCE & HISTORY ====================

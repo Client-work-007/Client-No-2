@@ -522,6 +522,16 @@ export default function App() {
     setDepositChannelId(dId);
   };
 
+  const handleSaveCryptoRates = async ({ usdtRateBdt, gramRateBdt }) => {
+    const res = await apiJson('/api/admin/settings', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify({ usdtRateBdt, gramRateBdt }),
+    });
+    if (res?.cryptoRates) setCryptoRates(res.cryptoRates);
+    if (Array.isArray(res?.settings?.paymentMethods)) setPaymentMethods(res.settings.paymentMethods);
+  };
+
   const handleAdminLoginSubmit = async (e) => {
     e.preventDefault();
     setLoginErr('');
@@ -636,6 +646,8 @@ export default function App() {
         onRejectDeposit={handleRejectDeposit}
         paymentMethods={paymentMethods}
         onUpdatePaymentMethod={handleUpdatePaymentMethod}
+        cryptoRates={cryptoRates}
+        onSaveCryptoRates={handleSaveCryptoRates}
         orderChannelId={orderChannelId}
         depositChannelId={depositChannelId}
         onSaveChannels={handleSaveChannels}

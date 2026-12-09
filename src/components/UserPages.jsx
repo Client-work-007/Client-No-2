@@ -783,6 +783,7 @@ export function FundsPage({
   const [tpInitData, setTpInitData] = useState(null);
   const [tpError, setTpError] = useState('');
   const [usdtTxHash, setUsdtTxHash] = useState('');
+  const [cryptoInputAmt, setCryptoInputAmt] = useState('');
   const [tpVerifying, setTpVerifying] = useState(false);
   const [showManualFallback, setShowManualFallback] = useState(false);
 
@@ -1090,6 +1091,43 @@ export function FundsPage({
               </div>
             ) : tpInitData ? (
               <div className="space-y-3.5">
+                {/* Live Crypto -> BDT Calculator (Admin Rate) */}
+                {(() => {
+                  const isGram = checkoutMethod.id === 'gram_ton';
+                  const liveRate = Number(
+                    tpInitData.rateBdt || (isGram ? cryptoRates?.gramRateBdt : cryptoRates?.usdtRateBdt) || (isGram ? 2.5 : 125)
+                  );
+                  const numIn = parseFloat(cryptoInputAmt);
+                  const calcBdt = Number.isFinite(numIn) && numIn > 0 ? numIn * liveRate : 0;
+                  return (
+                    <div className="rounded-[22px] bg-white border border-indigo-100 p-4 shadow-xs space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-[10.5px] font-extrabold text-indigo-700 uppercase">
+                          কত {isGram ? 'GRAM' : 'USDT'} ডিপোজিট করবেন? (লাইভ ক্যালকুলেটর)
+                        </label>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-black border border-emerald-200">
+                          1 {isGram ? 'GRAM' : 'USDT'} = ৳{liveRate.toFixed(2)}
+                        </span>
+                      </div>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        value={cryptoInputAmt}
+                        onChange={(e) => setCryptoInputAmt(e.target.value)}
+                        placeholder={isGram ? 'যেমন: 100 GRAM' : 'যেমন: 5 USDT'}
+                        className="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-indigo-200 focus:border-indigo-500 focus:outline-none text-[14px] font-black text-slate-900"
+                      />
+                      <div className="rounded-xl bg-emerald-50/80 border border-emerald-200 px-3.5 py-2.5 flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-emerald-800">আপনার ব্যালেন্সে যোগ হবে:</span>
+                        <span className="text-[16px] font-black text-emerald-700 tabular-nums">
+                          ৳{calcBdt.toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 <div className="rounded-[22px] bg-white border border-indigo-100 p-4 shadow-xs space-y-2">
                   <p className="text-[10.5px] font-extrabold text-indigo-700 uppercase">
                     ১. {checkoutMethod.id === 'gram_ton' ? 'GRAM (TON) Deposit Address' : 'USDT (BEP-20) Deposit Address'}

@@ -40,6 +40,8 @@ export default function AdminPanel({
   onRejectDeposit,
   paymentMethods,
   onUpdatePaymentMethod,
+  cryptoRates,
+  onSaveCryptoRates,
   orderChannelId,
   depositChannelId,
   onSaveChannels,
@@ -65,6 +67,16 @@ export default function AdminPanel({
   // Payment address edit state
   const [editingWalletId, setEditingWalletId] = useState(null);
   const [walletDraft, setWalletDraft] = useState('');
+
+  // Crypto Rate edit state (Admin controlled GRAM & USDT BDT rate)
+  const [usdtRateDraft, setUsdtRateDraft] = useState(String(cryptoRates?.usdtRateBdt || 125));
+  const [gramRateDraft, setGramRateDraft] = useState(String(cryptoRates?.gramRateBdt || 2.5));
+  const [rateSaved, setRateSaved] = useState(false);
+
+  React.useEffect(() => {
+    if (cryptoRates?.usdtRateBdt) setUsdtRateDraft(String(cryptoRates.usdtRateBdt));
+    if (cryptoRates?.gramRateBdt) setGramRateDraft(String(cryptoRates.gramRateBdt));
+  }, [cryptoRates?.usdtRateBdt, cryptoRates?.gramRateBdt]);
 
   const pendingDeposits = deposits.filter((d) => d.status === 'Pending');
   const pendingOrders = orders.filter((o) => o.status === 'Pending' || o.status === 'Processing');
@@ -196,6 +208,66 @@ export default function AdminPanel({
                   </p>
                 </div>
               </div>
+
+              {/* Admin Live GRAM & USDT BDT Rate Control */}
+              <section className="rounded-[22px] bg-white border border-emerald-200/80 p-4 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-[13.5px] font-black text-slate-900">
+                      💱 GRAM ও USDT লাইভ রেট সেটিংস (BDT)
+                    </h3>
+                    <p className="text-[10.5px] font-semibold text-slate-500">
+                      ইউজার যত GRAM/USDT ডিপোজিট করবে, এই রেট অনুযায়ী ৳ যোগ হবে
+                    </p>
+                  </div>
+                  <span className="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                    AUTO
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">
+                      1 USDT (BEP-20) = ৳
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      value={usdtRateDraft}
+                      onChange={(e) => setUsdtRateDraft(e.target.value)}
+                      className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-emerald-200 focus:border-emerald-500 focus:outline-none text-[13.5px] font-black text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">
+                      1 GRAM (TON) = ৳
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      value={gramRateDraft}
+                      onChange={(e) => setGramRateDraft(e.target.value)}
+                      className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-sky-200 focus:border-sky-500 focus:outline-none text-[13.5px] font-black text-slate-900"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const u = parseFloat(usdtRateDraft);
+                    const g = parseFloat(gramRateDraft);
+                    if (!Number.isFinite(u) || u <= 0 || !Number.isFinite(g) || g <= 0) return;
+                    await onSaveCryptoRates?.({ usdtRateBdt: u, gramRateBdt: g });
+                    setRateSaved(true);
+                    setTimeout(() => setRateSaved(false), 2000);
+                  }}
+                  className="w-full h-10 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 text-white text-[12px] font-black flex items-center justify-center gap-1.5 active:scale-[0.98] transition cursor-pointer"
+                >
+                  <Save size={14} />
+                  <span>{rateSaved ? '✓ Live Rates Saved!' : 'Save GRAM & USDT Rates'}</span>
+                </button>
+              </section>
 
               {/* Admin Payment Numbers & Crypto Wallets Control */}
               <section className="rounded-[22px] bg-white border border-indigo-100 p-4 shadow-xs space-y-3">
