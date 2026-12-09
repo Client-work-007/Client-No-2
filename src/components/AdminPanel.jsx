@@ -48,6 +48,14 @@ export default function AdminPanel({
   onExitAdmin,
 }) {
   const [adminTab, setAdminTab] = useState('overview');
+
+  React.useEffect(() => {
+    try {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    } catch (_) {}
+  }, [adminTab]);
   const [selectedPlat, setSelectedPlat] = useState('all');
   const [orderChDraft, setOrderChDraft] = useState(orderChannelId || '');
   const [depositChDraft, setDepositChDraft] = useState(depositChannelId || '');

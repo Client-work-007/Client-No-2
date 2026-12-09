@@ -47,6 +47,14 @@ import {
 import { PlatformBadgeIcon } from './PlatformIcons';
 import { SettingsSubPage } from './SettingsSubPages';
 
+const scrollPageTop = () => {
+  try {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  } catch (_) {}
+};
+
 /* ============================================================================
    1. ORDERS PAGE (Video 00:27–00:29 Layout + Custom Indigo/Cyan Palette)
    ============================================================================ */
@@ -69,9 +77,7 @@ export function OrdersPage({ orders, formatPrice, onRefreshToast }) {
   }, [orders, selectedOrder]);
 
   useEffect(() => {
-    if (liveSelectedOrder) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    scrollPageTop();
   }, [liveSelectedOrder?.id]);
 
   const statusPillStyle = (st) => {
@@ -433,13 +439,17 @@ export function PremiumPage({
     );
   }, [premiumProducts, search]);
 
+  useEffect(() => {
+    scrollPageTop();
+  }, [selectedProd?.id]);
+
   const openProductModal = (prod) => {
     setSelectedProd(prod);
     setSelectedPlanId(prod.plans?.[0]?.id || '');
     setQty(1);
     setBuyerNote('');
     setBuyErr('');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollPageTop();
   };
 
   const activePlan = useMemo(() => {
@@ -815,6 +825,7 @@ export function FundsPage({
   };
 
   useEffect(() => {
+    scrollPageTop();
     if (checkoutMethod && (checkoutMethod.id === 'gram_ton' || checkoutMethod.id === 'usdt_bep20')) {
       initTrustPayDeposit(checkoutMethod);
     }
@@ -1652,6 +1663,10 @@ export function SettingsPage({
 }) {
   const [subPage, setSubPage] = useState(null);
   const [infoPopup, setInfoPopup] = useState(null);
+
+  useEffect(() => {
+    scrollPageTop();
+  }, [subPage]);
 
   if (subPage) {
     return (

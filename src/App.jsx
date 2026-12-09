@@ -176,6 +176,12 @@ export default function App() {
   };
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [activeTab]);
+
+  useEffect(() => {
     if (isSecretAdminRoute) {
       if (adminToken) loadAdminOverview(adminToken);
     } else {
@@ -794,7 +800,7 @@ export default function App() {
         )}
 
         {/* ==================== MAIN SCROLLABLE CONTENT ==================== */}
-        <main key={activeTab} className="relative z-10 flex-1 px-3.5 pt-3.5 pb-28 space-y-4 animate-tab-in">
+        <main key={activeTab} className="relative z-10 flex-1 px-3.5 pt-3.5 pb-32 space-y-4 animate-tab-in">
           {activeTab === 'home' && (
             <>
               {/* 1. RONUK HERO BANNER */}
