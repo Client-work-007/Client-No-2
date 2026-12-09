@@ -131,6 +131,114 @@ export function PlatformBadgeIcon({ platform, size = 28, active = false }) {
         </div>
       );
 
+    case 'netflix':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill="#141414" />
+          <path d="M10 7.5H13.6L18.4 20.5V7.5H22V24.5H18.4L13.6 11.5V24.5H10V7.5Z" fill="#E50914" />
+        </svg>
+      );
+
+    case 'spotify':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <circle cx="16" cy="16" r="14.5" fill="#1DB954" />
+          <path d="M9.5 12.6C13.8 11.3 19.2 11.6 22.8 13.7" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M10.6 16.7C14.2 15.6 18.6 15.9 21.6 17.7" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+          <path d="M11.6 20.6C14.5 19.8 18 20 20.4 21.4" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'canva':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <defs>
+            <linearGradient id="canvaGrad" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+              <stop stopColor="#00C4CC" />
+              <stop offset="0.55" stopColor="#3B82F6" />
+              <stop offset="1" stopColor="#7D2AE8" />
+            </linearGradient>
+          </defs>
+          <circle cx="16" cy="16" r="14.5" fill="url(#canvaGrad)" />
+          <path d="M21 12.2C20 10.6 18.2 9.8 16.2 9.8C12.7 9.8 10.2 12.6 10.2 16.2C10.2 19.8 12.6 22.4 16.1 22.4C18.3 22.4 20.1 21.4 21.2 19.6" stroke="#FFFFFF" strokeWidth="2.8" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'chatgpt':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill="#10A37F" />
+          <circle cx="16" cy="16" r="6.5" stroke="#FFFFFF" strokeWidth="2" />
+          <path d="M16 7.5V12.5M16 19.5V24.5M8.6 11.8L13 14.3M19 17.7L23.4 20.2M23.4 11.8L19 14.3M13 17.7L8.6 20.2" stroke="#FFFFFF" strokeWidth="1.9" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'capcut':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill="#0F172A" />
+          <path d="M9.5 11.5L22.5 20.5M22.5 11.5L9.5 20.5" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
+          <rect x="8.5" y="10" width="9" height="4.5" rx="1.8" stroke="#FFFFFF" strokeWidth="1.8" />
+          <rect x="8.5" y="17.5" width="9" height="4.5" rx="1.8" stroke="#FFFFFF" strokeWidth="1.8" />
+        </svg>
+      );
+
+    case 'primevideo':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill="#00A8E1" />
+          <path d="M8.5 19.5C12.5 22.8 19.5 22.8 23.5 19.5" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M21.5 18.6L24.2 19.4L23.2 22.2" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M12.5 10.5L19.5 14L12.5 17.5V10.5Z" fill="#FFFFFF" />
+        </svg>
+      );
+
+    case 'disney':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill="#113CCF" />
+          <path d="M8 14.5C11.5 9.8 20.5 9.8 24 14.5" stroke="#38BDF8" strokeWidth="2" strokeLinecap="round" />
+          <path d="M12 15.5V22M12 15.5H15.5C17.8 15.5 19 16.8 19 18.7C19 20.6 17.8 22 15.5 22H12M21.5 16.5V21M19.3 18.7H23.7" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+
+    case 'crunchyroll':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <circle cx="16" cy="16" r="14.5" fill="#F47521" />
+          <circle cx="17" cy="16" r="7.5" fill="#FFFFFF" />
+          <circle cx="19.5" cy="14.5" r="3.5" fill="#F47521" />
+        </svg>
+      );
+
+    case 'grammarly':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <circle cx="16" cy="16" r="14.5" fill="#15C39A" />
+          <path d="M21.5 16.5C21.5 19.6 19.1 22 16 22C12.9 22 10.5 19.6 10.5 16.5C10.5 13.4 12.9 11 16 11C17.8 11 19.3 11.8 20.3 13" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M16.5 16.5H21.5V19.5" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+
+    case 'vpn':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill="#4687FF" />
+          <path d="M16 7.5L23.5 11V16.8C23.5 21 20.3 23.9 16 25C11.7 23.9 8.5 21 8.5 16.8V11L16 7.5Z" stroke="#FFFFFF" strokeWidth="2.2" strokeLinejoin="round" />
+          <path d="M12.5 16.5L15 19L19.8 13.8" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+
+    case 'discord':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill="#5865F2" />
+          <path d="M21.5 11.2C20.2 10.6 18.8 10.2 17.4 10L16.9 11C15.5 10.8 14.1 10.8 12.7 11L12.2 10C10.8 10.2 9.4 10.6 8.1 11.2C6.4 14 5.9 16.7 6.2 19.4C7.8 20.6 9.5 21.3 11.3 21.8L12.1 20.5C11.2 20.2 10.4 19.8 9.7 19.3C10 19.1 10.3 18.8 10.6 18.6C13.9 20.1 17.7 20.1 21 18.6C21.3 18.8 21.6 19.1 21.9 19.3C21.2 19.8 20.4 20.2 19.5 20.5L20.3 21.8C22.1 21.3 23.8 20.6 25.4 19.4C25.8 16.3 24.9 13.6 21.5 11.2Z" fill="#FFFFFF" />
+          <circle cx="12.8" cy="16" r="1.4" fill="#5865F2" />
+          <circle cx="18.8" cy="16" r="1.4" fill="#5865F2" />
+        </svg>
+      );
+
     default:
       return <span className="w-6 h-6 rounded-full bg-indigo-500 inline-block" />;
   }

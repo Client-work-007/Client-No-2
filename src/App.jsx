@@ -27,6 +27,7 @@ import {
   CURRENCIES,
   PLATFORMS,
   INITIAL_CATEGORIES,
+  INITIAL_PREMIUM_PRODUCTS,
   INITIAL_PAYMENT_METHODS,
   INITIAL_ORDERS,
   INITIAL_DEPOSITS,
@@ -100,6 +101,7 @@ export default function App() {
 
   // Live Backend-Synced State (Supabase via Express API + safe initial fallback)
   const [categories, setCategories] = useState(INITIAL_CATEGORIES);
+  const [premiumProducts, setPremiumProducts] = useState(INITIAL_PREMIUM_PRODUCTS);
   const [orders, setOrders] = useState(INITIAL_ORDERS);
   const [deposits, setDeposits] = useState(INITIAL_DEPOSITS);
   const [adminOrders, setAdminOrders] = useState(INITIAL_ORDERS);
@@ -123,6 +125,7 @@ export default function App() {
       const data = await apiJson(`/api/bootstrap?${qs}`);
       if (data?.success) {
         if (Array.isArray(data.categories) && data.categories.length > 0) setCategories(data.categories);
+        if (Array.isArray(data.premiumProducts)) setPremiumProducts(data.premiumProducts);
         if (Array.isArray(data.orders)) setOrders(data.orders);
         if (Array.isArray(data.deposits)) setDeposits(data.deposits);
         if (Array.isArray(data.paymentMethods) && data.paymentMethods.length > 0) setPaymentMethods(data.paymentMethods);
@@ -148,6 +151,7 @@ export default function App() {
       });
       if (data?.success) {
         if (Array.isArray(data.categories)) setCategories(data.categories);
+        if (Array.isArray(data.premiumProducts)) setPremiumProducts(data.premiumProducts);
         if (Array.isArray(data.orders)) setAdminOrders(data.orders);
         if (Array.isArray(data.deposits)) setAdminDeposits(data.deposits);
         if (Array.isArray(data.paymentMethods)) setPaymentMethods(data.paymentMethods);
@@ -427,6 +431,72 @@ export default function App() {
     await loadAdminOverview();
   };
 
+  const handleBuyPremium = async ({ productId, planId, quantity: qty, buyerNote }) => {
+    const res = await apiJson('/api/premium-orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        userId: tgUser.id,
+        userName: tgUser.name,
+        productId,
+        planId,
+        quantity: qty,
+        buyerNote,
+      }),
+    });
+    if (res?.order) {
+      setOrders((prev) => [res.order, ...prev]);
+    }
+    if (res?.user) {
+      setBalanceBdt(Number(res.user.balanceBdt || 0));
+      setTotalSpentBdt(Number(res.user.totalSpentBdt || 0));
+    }
+    showToast('success', `প্রিমিয়াম অর্ডার ${res.order?.id || ''} সফল হয়েছে! (Processing)`);
+    return res.order;
+  };
+
+  const handleSavePremiumProductApi = async (mode, data) => {
+    if (mode === 'add') {
+      await apiJson('/api/admin/premium-products', {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify(data),
+      });
+    } else {
+      await apiJson(`/api/admin/premium-products/${encodeURIComponent(data.id)}`, {
+        method: 'PUT',
+        headers: adminHeaders(),
+        body: JSON.stringify(data),
+      });
+    }
+    await loadAdminOverview();
+  };
+
+  const handleDeletePremiumProductApi = async (prodId) => {
+    await apiJson(`/api/admin/premium-products/${encodeURIComponent(prodId)}`, {
+      method: 'DELETE',
+      headers: adminHeaders(),
+    });
+    await loadAdminOverview();
+  };
+
+  const handleDeliverOrderCredentials = async (orderId, payload) => {
+    await apiJson(`/api/admin/orders/${encodeURIComponent(orderId)}/deliver`, {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    });
+    await loadAdminOverview();
+  };
+
+  const handleSendOrderOtp = async (orderId, otp) => {
+    await apiJson(`/api/admin/orders/${encodeURIComponent(orderId)}/otp`, {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify({ otp }),
+    });
+    await loadAdminOverview();
+  };
+
   const handleUpdatePaymentMethod = async (methodId, newAddress) => {
     const next = paymentMethods.map((m) => (m.id === methodId ? { ...m, address: newAddress } : m));
     setPaymentMethods(next);
@@ -545,8 +615,13 @@ export default function App() {
         onDeleteCategoryApi={handleDeleteCategoryApi}
         onSaveServiceApi={handleSaveServiceApi}
         onDeleteServiceApi={handleDeleteServiceApi}
+        premiumProducts={premiumProducts}
+        onSavePremiumProductApi={handleSavePremiumProductApi}
+        onDeletePremiumProductApi={handleDeletePremiumProductApi}
         orders={adminOrders}
         onUpdateOrderStatus={handleUpdateOrderStatus}
+        onDeliverOrderCredentials={handleDeliverOrderCredentials}
+        onSendOrderOtp={handleSendOrderOtp}
         deposits={adminDeposits}
         onApproveDeposit={handleApproveDeposit}
         onRejectDeposit={handleRejectDeposit}
@@ -1177,16 +1252,22 @@ export default function App() {
             <OrdersPage
               orders={orders}
               formatPrice={formatPrice}
-              onRefreshToast={() => showToast('success', 'অর্ডার স্ট্যাটাস আপডেট করা হয়েছে ✅')}
+              onRefreshToast={async () => {
+                await loadBootstrap();
+                showToast('success', 'অর্ডার স্ট্যাটাস আপডেট করা হয়েছে ✅');
+              }}
             />
           )}
 
           {activeTab === 'premium' && (
             <PremiumPage
-              categories={categories}
-              onSelectPlatformAndGoHome={(plat) => {
-                handleSelectPlatform(plat);
-                setActiveTab('home');
+              premiumProducts={premiumProducts}
+              balanceBdt={balanceBdt}
+              formatPrice={formatPrice}
+              onBuyPremium={handleBuyPremium}
+              onGoToOrders={() => {
+                loadBootstrap();
+                setActiveTab('orders');
               }}
             />
           )}

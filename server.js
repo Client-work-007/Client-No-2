@@ -156,10 +156,87 @@ const DEFAULT_PAYMENT_METHODS = [
   { id: 'gram_ton', name: 'GRAM (TON)', subtitle: 'TON Network • Manual Approval', badge: 'Crypto', type: 'crypto', accountLabel: 'GRAM / TON Wallet Address', address: 'UQDaMgqOpvhdqNXHicYl_muvjEHVkDjJRn3-2iUFKhZPn4Ck', minBdt: 100, rateNote: 'Live GRAM Rate (Admin Verified)', accent: '#0098EA' },
 ];
 
+const DEFAULT_PREMIUM_PRODUCTS = [
+  {
+    id: 'prem-youtube',
+    platform: 'youtube',
+    title: 'YouTube Premium',
+    subtitle: 'Ad-Free Video + YouTube Music • Instant Delivery',
+    badge: 'Popular',
+    plans: [
+      { id: 'yt-1m', label: '1 Month', priceBdt: 140 },
+      { id: 'yt-3m', label: '3 Months', priceBdt: 390 },
+      { id: 'yt-6m', label: '6 Months', priceBdt: 750 },
+      { id: 'yt-12m', label: '1 Year', priceBdt: 1450 },
+    ],
+  },
+  {
+    id: 'prem-telegram',
+    platform: 'telegram',
+    title: 'Telegram Premium',
+    subtitle: 'Official Badge • 4GB Upload • Faster Download',
+    badge: 'Hot',
+    plans: [
+      { id: 'tg-1m', label: '1 Month', priceBdt: 450 },
+      { id: 'tg-3m', label: '3 Months', priceBdt: 1250 },
+      { id: 'tg-6m', label: '6 Months', priceBdt: 2350 },
+      { id: 'tg-12m', label: '1 Year', priceBdt: 3900 },
+    ],
+  },
+  {
+    id: 'prem-netflix',
+    platform: 'netflix',
+    title: 'Netflix 4K UHD',
+    subtitle: 'Private Profile • PIN Lock • Ultra HD 4K',
+    badge: '4K UHD',
+    plans: [
+      { id: 'nf-1m', label: '1 Month', priceBdt: 320 },
+      { id: 'nf-3m', label: '3 Months', priceBdt: 890 },
+      { id: 'nf-6m', label: '6 Months', priceBdt: 1690 },
+    ],
+  },
+  {
+    id: 'prem-spotify',
+    platform: 'spotify',
+    title: 'Spotify Premium',
+    subtitle: 'Ad-Free Music • Offline Download • High Audio',
+    badge: 'Best Value',
+    plans: [
+      { id: 'sp-1m', label: '1 Month', priceBdt: 120 },
+      { id: 'sp-3m', label: '3 Months', priceBdt: 330 },
+      { id: 'sp-12m', label: '1 Year', priceBdt: 1150 },
+    ],
+  },
+  {
+    id: 'prem-canva',
+    platform: 'canva',
+    title: 'Canva Pro',
+    subtitle: 'All Premium Templates • Brand Kit • Magic Studio',
+    badge: 'Creator',
+    plans: [
+      { id: 'cv-1m', label: '1 Month', priceBdt: 80 },
+      { id: 'cv-6m', label: '6 Months', priceBdt: 350 },
+      { id: 'cv-12m', label: '1 Year', priceBdt: 590 },
+    ],
+  },
+  {
+    id: 'prem-chatgpt',
+    platform: 'chatgpt',
+    title: 'ChatGPT Plus',
+    subtitle: 'GPT-4o • Priority Access • Image & Voice',
+    badge: 'AI Pro',
+    plans: [
+      { id: 'gpt-1m', label: '1 Month', priceBdt: 650 },
+      { id: 'gpt-3m', label: '3 Months', priceBdt: 1850 },
+    ],
+  },
+];
+
 // ==================== SUPABASE + MEMORY STORE ====================
 const memStore = {
   users: new Map(),
   categories: new Map(),
+  premiumProducts: new Map(),
   orders: new Map(),
   deposits: new Map(),
   settings: new Map(),
@@ -215,6 +292,13 @@ async function initStore() {
   if (memStore.categories.size === 0) {
     for (const cat of DEFAULT_CATEGORIES) {
       await dbSet('categories', cat.id, cat);
+    }
+  }
+
+  // Seed default premium products if empty
+  if (memStore.premiumProducts.size === 0) {
+    for (const prod of DEFAULT_PREMIUM_PRODUCTS) {
+      await dbSet('premiumProducts', prod.id, prod);
     }
   }
 
@@ -343,6 +427,14 @@ if (BOT_TOKEN) {
           show_alert: !res.ok,
         }).catch(() => {});
       } else if (action === 'ord_accept') {
+        const ordCheck = memStore.orders.get(String(targetId));
+        if (ordCheck?.orderType === 'premium') {
+          await bot.answerCallbackQuery(query.id, {
+            text: '🔐 Premium অর্ডার Admin Panel থেকে Username/Password দিয়ে ডেলিভারি করুন!',
+            show_alert: true,
+          }).catch(() => {});
+          return;
+        }
         const res = await updateOrderStatusById(targetId, 'Completed');
         await bot.answerCallbackQuery(query.id, {
           text: res.ok ? `✅ Order ${targetId} Accepted!` : res.error,
@@ -364,31 +456,66 @@ if (BOT_TOKEN) {
 // ==================== CHANNEL FORMATTERS & CORE ACTIONS ====================
 function buildDepositChannelHtml(dep, statusBanner = '') {
   return [
-    `<b>💳 NEW DEPOSIT REQUEST — ${escapeHtml(BRAND_NAME)}</b>`,
+    `💳 <b>NEW DEPOSIT REQUEST</b>`,
+    `<i>${escapeHtml(BRAND_NAME)}</i>`,
     '',
     `🆔 <b>Deposit ID:</b> <code>${escapeHtml(dep.id)}</code>`,
     `👤 <b>User:</b> ${escapeHtml(dep.userName)} (<code>${escapeHtml(dep.userId)}</code>)`,
+    '',
+    `<blockquote>💰 <b>Amount:</b> <b>৳${Number(dep.amountBdt).toFixed(2)}</b>`,
     `🏦 <b>Method:</b> <b>${escapeHtml(dep.methodName)}</b>`,
-    `💰 <b>Amount:</b> <b>৳${Number(dep.amountBdt).toFixed(2)}</b>`,
-    `🔑 <b>TrxID / Hash:</b> <code>${escapeHtml(dep.trxId)}</code>`,
+    `🔑 <b>TrxID:</b> <code>${escapeHtml(dep.trxId)}</code></blockquote>`,
+    '',
     `📱 <b>Sender / Note:</b> <code>${escapeHtml(dep.senderInfo || '-')}</code>`,
     `🕒 <b>Time:</b> ${escapeHtml(dep.createdAt)}`,
-    statusBanner ? `\n${statusBanner}` : '\n⏳ <b>Status:</b> Waiting for Admin Review',
+    '',
+    statusBanner || '⏳ <b>Status:</b> Waiting for Admin Review',
   ].join('\n');
 }
 
 function buildOrderChannelHtml(ord, statusBanner = '') {
+  if (ord.orderType === 'premium') {
+    const lines = [
+      `👑 <b>NEW PREMIUM ORDER</b>`,
+      `<i>${escapeHtml(BRAND_NAME)}</i>`,
+      '',
+      `🆔 <b>Order ID:</b> <code>${escapeHtml(ord.id)}</code>`,
+      `👤 <b>User:</b> ${escapeHtml(ord.userName)} (<code>${escapeHtml(ord.userId)}</code>)`,
+      '',
+      `<blockquote>🎁 <b>Service:</b> <b>${escapeHtml(ord.productTitle || ord.serviceName)}</b>`,
+      `📅 <b>Package:</b> <b>${escapeHtml(ord.planLabel || '-')}</b>`,
+      `📦 <b>Quantity:</b> <b>${Number(ord.quantity || 1)}</b>`,
+      `💰 <b>Paid:</b> <b>৳${Number(ord.chargeBdt).toFixed(2)}</b></blockquote>`,
+    ];
+    if (ord.buyerNote) {
+      lines.push('', `📝 <b>Customer Note:</b> <code>${escapeHtml(ord.buyerNote)}</code>`);
+    }
+    lines.push(
+      '',
+      `🕒 <b>Time:</b> ${escapeHtml(ord.createdAt)}`,
+      '',
+      statusBanner || '⚙️ <b>Status:</b> Order Processing — Admin Panel থেকে Account Details ডেলিভারি করুন'
+    );
+    return lines.join('\n');
+  }
+
   return [
-    `<b>🛒 NEW ORDER REQUEST — ${escapeHtml(BRAND_NAME)}</b>`,
+    `🛒 <b>NEW ORDER REQUEST</b>`,
+    `<i>${escapeHtml(BRAND_NAME)}</i>`,
     '',
     `🆔 <b>Order ID:</b> <code>${escapeHtml(ord.id)}</code>`,
     `👤 <b>User:</b> ${escapeHtml(ord.userName)} (<code>${escapeHtml(ord.userId)}</code>)`,
-    `⚡ <b>Service:</b> #${ord.serviceId} — ${escapeHtml(ord.serviceName)}`,
-    `🔗 <b>Link:</b> ${escapeHtml(ord.link)}`,
+    '',
+    `⚡ <b>Service:</b> #${escapeHtml(ord.serviceId)} — ${escapeHtml(ord.serviceName)}`,
+    '',
+    `🔗 <b>Target URL:</b>`,
+    `<code>${escapeHtml(ord.link)}</code>`,
+    '',
     `📦 <b>Quantity:</b> <b>${Number(ord.quantity).toLocaleString()}</b>`,
     `💰 <b>Charge:</b> <b>৳${Number(ord.chargeBdt).toFixed(2)}</b>`,
     `🕒 <b>Time:</b> ${escapeHtml(ord.createdAt)}`,
-    statusBanner ? `\n${statusBanner}` : '\n⏳ <b>Status:</b> Pending Admin Action',
+    '',
+    statusBanner || '⏳ <b>Status:</b> Pending Admin Action',
   ].join('\n');
 }
 
@@ -398,6 +525,7 @@ async function postDepositToChannel(dep) {
   try {
     const sent = await bot.sendMessage(chId, buildDepositChannelHtml(dep), {
       parse_mode: 'HTML',
+      disable_web_page_preview: true,
       reply_markup: {
         inline_keyboard: [[
           { text: '✅ Confirm & Add Balance', callback_data: `dep_approve:${dep.id}` },
@@ -419,14 +547,25 @@ async function postOrderToChannel(ord) {
   const chId = getSettings().orderChannelId;
   if (!bot || !chId) return;
   try {
+    const adminUrl = `${APP_URL}${ADMIN_SECRET_PATH}`;
+    const replyMarkup = ord.orderType === 'premium'
+      ? {
+          inline_keyboard: [
+            [{ text: '🔐 Open Admin Panel to Deliver', url: adminUrl }],
+            [{ text: '❌ Reject & Refund', callback_data: `ord_reject:${ord.id}` }],
+          ],
+        }
+      : {
+          inline_keyboard: [[
+            { text: '✅ Order Accepted', callback_data: `ord_accept:${ord.id}` },
+            { text: '❌ Order Rejected (Refund)', callback_data: `ord_reject:${ord.id}` },
+          ]],
+        };
+
     const sent = await bot.sendMessage(chId, buildOrderChannelHtml(ord), {
       parse_mode: 'HTML',
-      reply_markup: {
-        inline_keyboard: [[
-          { text: '✅ Order Accepted', callback_data: `ord_accept:${ord.id}` },
-          { text: '❌ Order Rejected (Refund)', callback_data: `ord_reject:${ord.id}` },
-        ]],
-      },
+      disable_web_page_preview: true,
+      reply_markup: replyMarkup,
     });
     if (sent?.message_id) {
       ord.channelMessageId = sent.message_id;
@@ -523,7 +662,7 @@ async function updateOrderStatusById(orderId, nextStatus) {
       : `🔄 <b>STATUS UPDATED:</b> ${nextStatus}`;
     bot.editMessageText(
       buildOrderChannelHtml(ord, banner),
-      { chat_id: ord.channelChatId, message_id: ord.channelMessageId, parse_mode: 'HTML' }
+      { chat_id: ord.channelChatId, message_id: ord.channelMessageId, parse_mode: 'HTML', disable_web_page_preview: true }
     ).catch(() => {});
   }
 
@@ -560,6 +699,7 @@ app.get('/api/bootstrap', async (req, res) => {
     const user = await getOrCreateUser(userId, name, username);
     const settings = getSettings();
     const categories = Array.from(memStore.categories.values());
+    const premiumProducts = Array.from(memStore.premiumProducts.values());
     const userOrders = Array.from(memStore.orders.values())
       .filter((o) => String(o.userId) === userId)
       .sort((a, b) => (b.ts || 0) - (a.ts || 0));
@@ -571,6 +711,7 @@ app.get('/api/bootstrap', async (req, res) => {
       success: true,
       user,
       categories,
+      premiumProducts,
       orders: userOrders,
       deposits: userDeposits,
       paymentMethods: settings.paymentMethods,
@@ -634,6 +775,65 @@ app.post('/api/orders', async (req, res) => {
   }
 });
 
+app.post('/api/premium-orders', async (req, res) => {
+  try {
+    const { userId, userName, productId, planId, quantity, buyerNote } = req.body || {};
+    const uid = String(userId || '8799135330').trim();
+    const product = memStore.premiumProducts.get(String(productId));
+    if (!product) return res.status(400).json({ error: 'Premium product not found' });
+    const plan = (product.plans || []).find((p) => String(p.id) === String(planId));
+    if (!plan) return res.status(400).json({ error: 'Selected package/duration not found' });
+
+    const qty = parseInt(quantity, 10);
+    if (!Number.isFinite(qty) || qty < 1 || qty > 50) {
+      return res.status(400).json({ error: 'Quantity must be between 1 and 50' });
+    }
+
+    const chargeBdt = roundBdt(Number(plan.priceBdt) * qty);
+    const user = await getOrCreateUser(uid, userName);
+    if (user.balanceBdt < chargeBdt) {
+      return res.status(400).json({
+        error: `পর্যাপ্ত ব্যালেন্স নেই! প্রয়োজন ৳${chargeBdt.toFixed(2)}, আপনার ব্যালেন্স ৳${user.balanceBdt.toFixed(2)}`,
+      });
+    }
+
+    user.balanceBdt = roundBdt(user.balanceBdt - chargeBdt);
+    user.totalSpentBdt = roundBdt((user.totalSpentBdt || 0) + chargeBdt);
+    await dbSet('users', uid, user);
+
+    const cleanNote = String(buyerNote || '').trim();
+    const order = {
+      id: `PRM-${Math.floor(10000 + Math.random() * 89999)}`,
+      orderType: 'premium',
+      userId: uid,
+      userName: user.name || userName || 'User',
+      platform: product.platform,
+      productId: product.id,
+      productTitle: product.title,
+      planId: plan.id,
+      planLabel: plan.label,
+      categoryName: 'Premium Subscription',
+      serviceId: 'PRO',
+      serviceName: `${product.title} — ${plan.label}`,
+      link: cleanNote || `${product.title} (${plan.label})`,
+      buyerNote: cleanNote,
+      quantity: qty,
+      chargeBdt,
+      status: 'Processing',
+      credentials: null,
+      refunded: false,
+      createdAt: formatBdTime(),
+      ts: Date.now(),
+    };
+    await dbSet('orders', order.id, order);
+    postOrderToChannel(order).catch(() => {});
+
+    res.json({ success: true, order, user });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 app.post('/api/deposits', async (req, res) => {
   try {
     const { userId, userName, methodId, methodName, amountBdt, trxId, senderInfo } = req.body || {};
@@ -683,11 +883,13 @@ app.use('/api/admin', requireAdminAuth);
 app.get('/api/admin/overview', (req, res) => {
   const settings = getSettings();
   const categories = Array.from(memStore.categories.values());
+  const premiumProducts = Array.from(memStore.premiumProducts.values());
   const orders = Array.from(memStore.orders.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
   const deposits = Array.from(memStore.deposits.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
   res.json({
     success: true,
     categories,
+    premiumProducts,
     orders,
     deposits,
     paymentMethods: settings.paymentMethods,
@@ -695,6 +897,168 @@ app.get('/api/admin/overview', (req, res) => {
     depositChannelId: settings.depositChannelId,
     totalUsers: memStore.users.size,
   });
+});
+
+// ==================== ADMIN PREMIUM PRODUCTS CRUD ====================
+app.post('/api/admin/premium-products', async (req, res) => {
+  const { platform, title, subtitle, badge, plans } = req.body || {};
+  if (!String(title || '').trim()) return res.status(400).json({ error: 'Product title required' });
+  const cleanPlans = (Array.isArray(plans) ? plans : [])
+    .filter((p) => String(p?.label || '').trim())
+    .map((p, idx) => ({
+      id: String(p.id || `plan-${Date.now()}-${idx}`),
+      label: String(p.label).trim(),
+      priceBdt: Math.max(1, roundBdt(p.priceBdt || 100)),
+    }));
+  if (cleanPlans.length === 0) {
+    return res.status(400).json({ error: 'At least one duration/package plan is required' });
+  }
+  const prod = {
+    id: `prem-${Date.now()}`,
+    platform: String(platform || 'youtube'),
+    title: String(title).trim(),
+    subtitle: String(subtitle || 'Instant Delivery • Full Warranty').trim(),
+    badge: String(badge || 'Premium').trim(),
+    plans: cleanPlans,
+  };
+  await dbSet('premiumProducts', prod.id, prod);
+  res.json({ success: true, product: prod });
+});
+
+app.put('/api/admin/premium-products/:id', async (req, res) => {
+  const existing = memStore.premiumProducts.get(String(req.params.id));
+  if (!existing) return res.status(404).json({ error: 'Premium product not found' });
+  const { platform, title, subtitle, badge, plans } = req.body || {};
+  const cleanPlans = Array.isArray(plans)
+    ? plans
+        .filter((p) => String(p?.label || '').trim())
+        .map((p, idx) => ({
+          id: String(p.id || `plan-${Date.now()}-${idx}`),
+          label: String(p.label).trim(),
+          priceBdt: Math.max(1, roundBdt(p.priceBdt || 100)),
+        }))
+    : existing.plans;
+  const updated = {
+    ...existing,
+    platform: platform ? String(platform) : existing.platform,
+    title: title ? String(title).trim() : existing.title,
+    subtitle: subtitle !== undefined ? String(subtitle).trim() : existing.subtitle,
+    badge: badge !== undefined ? String(badge).trim() : existing.badge,
+    plans: cleanPlans.length > 0 ? cleanPlans : existing.plans,
+  };
+  await dbSet('premiumProducts', updated.id, updated);
+  res.json({ success: true, product: updated });
+});
+
+app.delete('/api/admin/premium-products/:id', async (req, res) => {
+  await dbDelete('premiumProducts', String(req.params.id));
+  res.json({ success: true });
+});
+
+// ==================== ADMIN PREMIUM CREDENTIALS & OTP DELIVERY ====================
+app.post('/api/admin/orders/:id/deliver', async (req, res) => {
+  const ord = memStore.orders.get(String(req.params.id));
+  if (!ord) return res.status(404).json({ error: 'Order not found' });
+  const username = String(req.body?.username || '').trim();
+  const password = String(req.body?.password || '').trim();
+  const otp = String(req.body?.otp || '').trim();
+  const note = String(req.body?.note || '').trim();
+
+  if (!username || !password) {
+    return res.status(400).json({ error: 'Username এবং Password দুটোই দিতে হবে।' });
+  }
+
+  const now = formatBdTime();
+  ord.credentials = {
+    username,
+    password,
+    otp: otp || ord.credentials?.otp || '',
+    note,
+    deliveredAt: now,
+    otpUpdatedAt: otp ? now : (ord.credentials?.otpUpdatedAt || ''),
+  };
+  ord.status = 'Completed';
+  ord.updatedAt = now;
+  await dbSet('orders', ord.id, ord);
+
+  if (bot && ord.channelChatId && ord.channelMessageId) {
+    bot.editMessageText(
+      buildOrderChannelHtml(ord, '✅ <b>CREDENTIALS DELIVERED BY ADMIN</b>'),
+      { chat_id: ord.channelChatId, message_id: ord.channelMessageId, parse_mode: 'HTML', disable_web_page_preview: true }
+    ).catch(() => {});
+  }
+
+  if (bot && /^\d+$/.test(String(ord.userId))) {
+    const svcName = ord.productTitle || ord.serviceName;
+    const credLines = [
+      `👤 <b>Username / Email:</b>`,
+      `<code>${escapeHtml(username)}</code>`,
+      '',
+      `🔑 <b>Password:</b>`,
+      `<code>${escapeHtml(password)}</code>`,
+    ];
+    if (otp) {
+      credLines.push('', `🔐 <b>Login OTP:</b> <code>${escapeHtml(otp)}</code>`);
+    }
+    if (note) {
+      credLines.push('', `📝 <b>Note:</b> ${escapeHtml(note)}`);
+    }
+
+    const msgText = [
+      `🎉 <b>আপনার প্রিমিয়াম অ্যাকাউন্ট ডেলিভারি হয়েছে!</b>`,
+      '',
+      `👑 <b>Service:</b> <b>${escapeHtml(svcName)}</b>`,
+      `📅 <b>Package:</b> ${escapeHtml(ord.planLabel || '-')} (×${Number(ord.quantity || 1)})`,
+      `🆔 <b>Order ID:</b> <code>${escapeHtml(ord.id)}</code>`,
+      '',
+      `<blockquote>${credLines.join('\n')}</blockquote>`,
+      '',
+      `📱 অ্যাপের <b>Orders</b> সেকশনে গিয়ে অর্ডারে ক্লিক করলেও সব তথ্য দেখতে ও কপি করতে পারবেন।`,
+    ].join('\n');
+
+    bot.sendMessage(ord.userId, msgText, {
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+    }).catch(() => {});
+  }
+
+  res.json({ success: true, order: ord });
+});
+
+app.post('/api/admin/orders/:id/otp', async (req, res) => {
+  const ord = memStore.orders.get(String(req.params.id));
+  if (!ord) return res.status(404).json({ error: 'Order not found' });
+  const otp = String(req.body?.otp || '').trim();
+  if (!otp) return res.status(400).json({ error: 'OTP কোড লিখুন।' });
+
+  const now = formatBdTime();
+  ord.credentials = {
+    ...(ord.credentials || { username: '', password: '', note: '', deliveredAt: now }),
+    otp,
+    otpUpdatedAt: now,
+  };
+  ord.updatedAt = now;
+  await dbSet('orders', ord.id, ord);
+
+  if (bot && /^\d+$/.test(String(ord.userId))) {
+    const svcName = ord.productTitle || ord.serviceName;
+    const msgText = [
+      `🔐 <b>${escapeHtml(svcName)} Login OTP</b>`,
+      '',
+      `🆔 <b>Order ID:</b> <code>${escapeHtml(ord.id)}</code>`,
+      '',
+      `<blockquote>🔢 <b>OTP Code:</b> <code>${escapeHtml(otp)}</code></blockquote>`,
+      '',
+      `⚡ দ্রুত লগইন সম্পন্ন করুন — <b>${escapeHtml(BRAND_NAME)}</b>`,
+    ].join('\n');
+
+    bot.sendMessage(ord.userId, msgText, {
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+    }).catch(() => {});
+  }
+
+  res.json({ success: true, order: ord });
 });
 
 app.post('/api/admin/categories', async (req, res) => {

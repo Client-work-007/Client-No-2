@@ -15,8 +15,11 @@ import {
   X,
   ShieldCheck,
   Send,
+  Crown,
+  KeyRound,
+  Lock,
 } from 'lucide-react';
-import { BRAND_NAME, PLATFORMS } from '../data/smmData';
+import { BRAND_NAME, PLATFORMS, PREMIUM_PLATFORMS } from '../data/smmData';
 import { PlatformBadgeIcon } from './PlatformIcons';
 
 export default function AdminPanel({
@@ -25,8 +28,13 @@ export default function AdminPanel({
   onDeleteCategoryApi,
   onSaveServiceApi,
   onDeleteServiceApi,
+  premiumProducts = [],
+  onSavePremiumProductApi,
+  onDeletePremiumProductApi,
   orders,
   onUpdateOrderStatus,
+  onDeliverOrderCredentials,
+  onSendOrderOtp,
   deposits,
   onApproveDeposit,
   onRejectDeposit,
@@ -47,6 +55,12 @@ export default function AdminPanel({
   const [catModal, setCatModal] = useState(null); // null | { mode: 'add'|'edit', data }
   // Service Form Modal State
   const [srvModal, setSrvModal] = useState(null); // null | { mode: 'add'|'edit', categoryId, data }
+  // Premium Product Form Modal State
+  const [premModal, setPremModal] = useState(null); // null | { mode: 'add'|'edit', data }
+  // Deliver Credentials Modal State
+  const [deliverModal, setDeliverModal] = useState(null); // null | { order, username, password, otp, note, saving }
+  // Quick Set OTP Modal State
+  const [otpModal, setOtpModal] = useState(null); // null | { order, otp, saving }
 
   // Payment address edit state
   const [editingWalletId, setEditingWalletId] = useState(null);
@@ -84,6 +98,43 @@ export default function AdminPanel({
 
   const handleDeleteService = async (catId, srvId) => {
     await onDeleteServiceApi(catId, srvId);
+  };
+
+  const handleSavePremiumProduct = async (e) => {
+    e.preventDefault();
+    if (!premModal?.data?.title?.trim()) return;
+    await onSavePremiumProductApi(premModal.mode, premModal.data);
+    setPremModal(null);
+  };
+
+  const handleSubmitDeliver = async (e) => {
+    e.preventDefault();
+    if (!deliverModal || deliverModal.saving) return;
+    if (!deliverModal.username.trim() || !deliverModal.password.trim()) return;
+    setDeliverModal((prev) => ({ ...prev, saving: true }));
+    try {
+      await onDeliverOrderCredentials(deliverModal.order.id, {
+        username: deliverModal.username.trim(),
+        password: deliverModal.password.trim(),
+        otp: deliverModal.otp.trim(),
+        note: deliverModal.note.trim(),
+      });
+      setDeliverModal(null);
+    } catch (_) {
+      setDeliverModal((prev) => (prev ? { ...prev, saving: false } : null));
+    }
+  };
+
+  const handleSubmitOtp = async (e) => {
+    e.preventDefault();
+    if (!otpModal || otpModal.saving || !otpModal.otp.trim()) return;
+    setOtpModal((prev) => ({ ...prev, saving: true }));
+    try {
+      await onSendOrderOtp(otpModal.order.id, otpModal.otp.trim());
+      setOtpModal(null);
+    } catch (_) {
+      setOtpModal((prev) => (prev ? { ...prev, saving: false } : null));
+    }
   };
 
   return (
@@ -434,49 +485,218 @@ export default function AdminPanel({
             </div>
           )}
 
+          {/* 3. PREMIUM SUBSCRIPTION PRODUCTS TAB */}
+          {adminTab === 'premium' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[14px] font-black text-slate-900 flex items-center gap-1.5">
+                  <Crown size={16} className="text-amber-500" />
+                  Premium Store ({premiumProducts.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPremModal({
+                      mode: 'add',
+                      data: {
+                        platform: 'youtube',
+                        title: '',
+                        subtitle: 'Instant Delivery • Full Warranty',
+                        badge: 'Popular',
+                        plans: [
+                          { id: `plan-${Date.now()}-1`, label: '1 Month', priceBdt: 150 },
+                          { id: `plan-${Date.now()}-2`, label: '3 Months', priceBdt: 400 },
+                        ],
+                      },
+                    })
+                  }
+                  className="h-9 px-3 rounded-xl bg-indigo-600 text-white text-[11.5px] font-black flex items-center gap-1 shadow-sm active:scale-95 transition cursor-pointer"
+                >
+                  <Plus size={14} /> Add Premium
+                </button>
+              </div>
+
+              {premiumProducts.map((prod) => (
+                <div
+                  key={prod.id}
+                  className="rounded-[20px] bg-white border border-indigo-100 p-3.5 shadow-xs space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center shrink-0">
+                        <PlatformBadgeIcon platform={prod.platform} size={26} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-[13px] font-black text-slate-900 truncate">{prod.title}</p>
+                          {prod.badge && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[9px] font-black">
+                              {prod.badge}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10.5px] font-semibold text-slate-400 truncate">
+                          {prod.subtitle}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPremModal({
+                            mode: 'edit',
+                            data: {
+                              ...prod,
+                              plans: (prod.plans || []).map((pl) => ({ ...pl })),
+                            },
+                          })
+                        }
+                        className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center cursor-pointer"
+                      >
+                        <Pencil size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeletePremiumProductApi(prod.id)}
+                        className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center cursor-pointer"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {(prod.plans || []).map((pl) => (
+                      <span
+                        key={pl.id}
+                        className="px-2.5 py-1 rounded-xl bg-slate-50 border border-indigo-100 text-[11px] font-extrabold text-slate-700"
+                      >
+                        {pl.label}: <b className="text-indigo-700">৳{pl.priceBdt}</b>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           {/* 4. ORDERS CONTROL TAB */}
           {adminTab === 'orders' && (
             <div className="space-y-3">
               <h3 className="text-[14px] font-black text-slate-900">
                 All Incoming Orders ({orders.length})
               </h3>
-              {orders.map((ord) => (
-                <div
-                  key={ord.id}
-                  className="rounded-[20px] bg-white border border-indigo-100 p-3.5 shadow-xs space-y-2.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-black">
-                      {ord.id} • {ord.userName}
-                    </span>
-                    <span className="text-[13px] font-black text-slate-900">
-                      ৳{Number(ord.chargeBdt).toFixed(2)}
-                    </span>
+              {orders.map((ord) => {
+                const isPremium = ord.orderType === 'premium';
+                const hasCreds = Boolean(ord.credentials && (ord.credentials.username || ord.credentials.password));
+                return (
+                  <div
+                    key={ord.id}
+                    className={`rounded-[20px] bg-white border p-3.5 shadow-xs space-y-2.5 ${
+                      isPremium ? 'border-amber-200/90' : 'border-indigo-100'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-black truncate">
+                          {ord.id} • {ord.userName}
+                        </span>
+                        {isPremium && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9.5px] font-black shrink-0 flex items-center gap-0.5">
+                            <Crown size={10} /> PREMIUM
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[13px] font-black text-slate-900 shrink-0">
+                        ৳{Number(ord.chargeBdt).toFixed(2)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <PlatformBadgeIcon platform={ord.platform || 'facebook'} size={22} />
+                      <p className="text-[12px] font-extrabold text-slate-900">
+                        {isPremium
+                          ? `${ord.productTitle || ord.serviceName} (${ord.planLabel || '-'}) × ${ord.quantity}`
+                          : `#${ord.serviceId} · ${ord.serviceName}`}
+                      </p>
+                    </div>
+
+                    {isPremium ? (
+                      <>
+                        {ord.buyerNote && (
+                          <p className="text-[11px] font-semibold text-slate-600 bg-slate-50 px-2.5 py-1 rounded-lg">
+                            📝 Note: {ord.buyerNote}
+                          </p>
+                        )}
+                        {hasCreds && (
+                          <div className="rounded-xl bg-emerald-50/75 border border-emerald-200 px-3 py-2 text-[11px] font-bold text-slate-700 space-y-0.5">
+                            <p>👤 User: <code className="text-indigo-700">{ord.credentials.username}</code></p>
+                            <p>🔑 Pass: <code className="text-indigo-700">{ord.credentials.password}</code></p>
+                            {ord.credentials.otp && (
+                              <p>🔐 OTP: <code className="text-emerald-700 font-black">{ord.credentials.otp}</code></p>
+                            )}
+                          </div>
+                        )}
+                        <div className="grid grid-cols-2 gap-2 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeliverModal({
+                                order: ord,
+                                username: ord.credentials?.username || '',
+                                password: ord.credentials?.password || '',
+                                otp: ord.credentials?.otp || '',
+                                note: ord.credentials?.note || '',
+                                saving: false,
+                              })
+                            }
+                            className="h-9 rounded-xl bg-indigo-600 text-white text-[11px] font-black flex items-center justify-center gap-1 active:scale-95 transition cursor-pointer"
+                          >
+                            <KeyRound size={13} />
+                            <span>{hasCreds ? 'Edit Credentials' : 'Deliver Account'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOtpModal({
+                                order: ord,
+                                otp: ord.credentials?.otp || '',
+                                saving: false,
+                              })
+                            }
+                            className="h-9 rounded-xl bg-emerald-600 text-white text-[11px] font-black flex items-center justify-center gap-1 active:scale-95 transition cursor-pointer"
+                          >
+                            <Lock size={13} />
+                            <span>Set OTP</span>
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-[11px] font-semibold text-indigo-600 truncate bg-indigo-50/50 px-2.5 py-1 rounded-lg">
+                        🔗 {ord.link} (Qty: {ord.quantity})
+                      </p>
+                    )}
+
+                    <div className="grid grid-cols-4 gap-1.5 pt-1">
+                      {['Pending', 'Processing', 'Completed', 'Cancelled'].map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => onUpdateOrderStatus(ord.id, st)}
+                          className={`h-8 rounded-lg text-[10px] font-black transition cursor-pointer border ${
+                            ord.status === st
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                              : 'bg-slate-50 text-slate-600 border-slate-200'
+                          }`}
+                        >
+                          {st}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <p className="text-[12px] font-extrabold text-slate-900">
-                    #{ord.serviceId} · {ord.serviceName}
-                  </p>
-                  <p className="text-[11px] font-semibold text-indigo-600 truncate bg-indigo-50/50 px-2.5 py-1 rounded-lg">
-                    🔗 {ord.link} (Qty: {ord.quantity})
-                  </p>
-                  <div className="grid grid-cols-4 gap-1.5 pt-1">
-                    {['Pending', 'Processing', 'Completed', 'Cancelled'].map((st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => onUpdateOrderStatus(ord.id, st)}
-                        className={`h-8 rounded-lg text-[10px] font-black transition cursor-pointer border ${
-                          ord.status === st
-                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                            : 'bg-slate-50 text-slate-600 border-slate-200'
-                        }`}
-                      >
-                        {st}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -557,13 +777,14 @@ export default function AdminPanel({
 
         {/* ==================== ADMIN BOTTOM NAV ==================== */}
         <nav className="fixed bottom-2.5 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-18px)] max-w-[412px]">
-          <div className="h-[62px] px-2 rounded-[24px] bg-[#0F172A] border border-cyan-400/25 shadow-2xl grid grid-cols-5 items-center">
+          <div className="h-[62px] px-1.5 rounded-[24px] bg-[#0F172A] border border-cyan-400/25 shadow-2xl grid grid-cols-6 items-center">
             {[
               { id: 'overview', label: 'HOME', icon: LayoutDashboard },
-              { id: 'services', label: 'SERVICES', icon: Layers },
-              { id: 'deposits', label: 'DEPOSITS', icon: Wallet, badge: pendingDeposits.length },
+              { id: 'services', label: 'SMM', icon: Layers },
+              { id: 'premium', label: 'PREMIUM', icon: Crown },
+              { id: 'deposits', label: 'FUNDS', icon: Wallet, badge: pendingDeposits.length },
               { id: 'orders', label: 'ORDERS', icon: ShoppingBag, badge: pendingOrders.length },
-              { id: 'channel', label: 'CHANNEL', icon: Radio },
+              { id: 'channel', label: 'BOT', icon: Radio },
             ].map((item) => {
               const Icon = item.icon;
               const isAct = adminTab === item.id;
@@ -785,6 +1006,329 @@ export default function AdminPanel({
                 className="w-full h-11 rounded-xl bg-indigo-600 text-white text-[13px] font-black cursor-pointer mt-1"
               >
                 Save Service
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* ==================== ADD / EDIT PREMIUM PRODUCT MODAL ==================== */}
+        {premModal && (
+          <div
+            onClick={() => setPremModal(null)}
+            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <form
+              onSubmit={handleSavePremiumProduct}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[375px] rounded-[24px] bg-white p-5 shadow-2xl space-y-3 max-h-[86vh] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between">
+                <h4 className="text-[15px] font-black text-slate-900 flex items-center gap-1.5">
+                  <Crown size={16} className="text-amber-500" />
+                  {premModal.mode === 'add' ? 'Add Premium Service' : 'Edit Premium Service'}
+                </h4>
+                <button type="button" onClick={() => setPremModal(null)} className="cursor-pointer">
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <div className="w-11 h-11 rounded-2xl bg-indigo-50 flex items-center justify-center shrink-0">
+                  <PlatformBadgeIcon platform={premModal.data.platform} size={28} />
+                </div>
+                <div className="flex-1">
+                  <label className="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">
+                    Platform Logo
+                  </label>
+                  <select
+                    value={premModal.data.platform}
+                    onChange={(e) =>
+                      setPremModal({ ...premModal, data: { ...premModal.data, platform: e.target.value } })
+                    }
+                    className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[12px] font-bold"
+                  >
+                    {PREMIUM_PLATFORMS.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">
+                  Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={premModal.data.title}
+                  onChange={(e) =>
+                    setPremModal({ ...premModal, data: { ...premModal.data, title: e.target.value } })
+                  }
+                  placeholder="e.g. YouTube Premium / Telegram Premium"
+                  className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[12.5px] font-bold"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">
+                    Subtitle
+                  </label>
+                  <input
+                    type="text"
+                    value={premModal.data.subtitle || ''}
+                    onChange={(e) =>
+                      setPremModal({ ...premModal, data: { ...premModal.data, subtitle: e.target.value } })
+                    }
+                    placeholder="Ad-Free • Instant"
+                    className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[11.5px] font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">
+                    Badge
+                  </label>
+                  <input
+                    type="text"
+                    value={premModal.data.badge || ''}
+                    onChange={(e) =>
+                      setPremModal({ ...premModal, data: { ...premModal.data, badge: e.target.value } })
+                    }
+                    placeholder="Popular / Hot"
+                    className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[11.5px] font-bold"
+                  />
+                </div>
+              </div>
+
+              {/* Dynamic Duration Plans */}
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-[10.5px] font-extrabold text-slate-600 uppercase">
+                    Duration Packages & Price (৳)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPremModal({
+                        ...premModal,
+                        data: {
+                          ...premModal.data,
+                          plans: [
+                            ...(premModal.data.plans || []),
+                            { id: `plan-${Date.now()}`, label: '1 Month', priceBdt: 100 },
+                          ],
+                        },
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-[10.5px] font-black flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus size={12} /> Add Plan
+                  </button>
+                </div>
+
+                {(premModal.data.plans || []).map((pl, idx) => (
+                  <div key={pl.id || idx} className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      required
+                      value={pl.label}
+                      onChange={(e) => {
+                        const next = premModal.data.plans.map((x, i) =>
+                          i === idx ? { ...x, label: e.target.value } : x
+                        );
+                        setPremModal({ ...premModal, data: { ...premModal.data, plans: next } });
+                      }}
+                      placeholder="e.g. 1 Month"
+                      className="flex-1 h-9 px-2.5 rounded-xl bg-slate-50 border border-indigo-200 text-[12px] font-bold"
+                    />
+                    <input
+                      type="number"
+                      required
+                      min="1"
+                      step="0.01"
+                      value={pl.priceBdt}
+                      onChange={(e) => {
+                        const next = premModal.data.plans.map((x, i) =>
+                          i === idx ? { ...x, priceBdt: parseFloat(e.target.value) || 0 } : x
+                        );
+                        setPremModal({ ...premModal, data: { ...premModal.data, plans: next } });
+                      }}
+                      placeholder="৳ Price"
+                      className="w-24 h-9 px-2.5 rounded-xl bg-slate-50 border border-indigo-200 text-[12px] font-bold"
+                    />
+                    {premModal.data.plans.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = premModal.data.plans.filter((_, i) => i !== idx);
+                          setPremModal({ ...premModal, data: { ...premModal.data, plans: next } });
+                        }}
+                        className="w-8 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center cursor-pointer shrink-0"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="submit"
+                className="w-full h-11 rounded-xl bg-indigo-600 text-white text-[13px] font-black cursor-pointer mt-1"
+              >
+                Save Premium Service
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* ==================== DELIVER PREMIUM CREDENTIALS MODAL ==================== */}
+        {deliverModal && (
+          <div
+            onClick={() => setDeliverModal(null)}
+            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <form
+              onSubmit={handleSubmitDeliver}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[370px] rounded-[24px] bg-white p-5 shadow-2xl space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-[15px] font-black text-slate-900 flex items-center gap-1.5">
+                    <KeyRound size={16} className="text-indigo-600" />
+                    Deliver Account Details
+                  </h4>
+                  <p className="text-[11px] font-bold text-slate-500">
+                    {deliverModal.order.id} · {deliverModal.order.productTitle || deliverModal.order.serviceName}
+                  </p>
+                </div>
+                <button type="button" onClick={() => setDeliverModal(null)} className="cursor-pointer">
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-[10.5px] font-extrabold text-slate-500 uppercase mb-1">
+                  Username / Email *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={deliverModal.username}
+                  onChange={(e) => setDeliverModal({ ...deliverModal, username: e.target.value })}
+                  placeholder="account@gmail.com"
+                  className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[12.5px] font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10.5px] font-extrabold text-slate-500 uppercase mb-1">
+                  Password *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={deliverModal.password}
+                  onChange={(e) => setDeliverModal({ ...deliverModal, password: e.target.value })}
+                  placeholder="Enter password..."
+                  className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[12.5px] font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10.5px] font-extrabold text-slate-500 uppercase mb-1">
+                  Login OTP (Optional — চাইলে সাথেই দিতে পারবেন)
+                </label>
+                <input
+                  type="text"
+                  value={deliverModal.otp}
+                  onChange={(e) => setDeliverModal({ ...deliverModal, otp: e.target.value })}
+                  placeholder="e.g. 482910 (না থাকলে ফাঁকা রাখুন)"
+                  className="w-full h-10 px-3 rounded-xl bg-emerald-50/50 border border-emerald-200 text-[12.5px] font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10.5px] font-extrabold text-slate-500 uppercase mb-1">
+                  Extra Note (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={deliverModal.note}
+                  onChange={(e) => setDeliverModal({ ...deliverModal, note: e.target.value })}
+                  placeholder="Profile name / PIN / instructions..."
+                  className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[12px] font-bold"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={deliverModal.saving}
+                className="w-full h-11 rounded-xl bg-indigo-600 text-white text-[13px] font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                <Send size={14} />
+                <span>{deliverModal.saving ? 'Sending...' : 'Send Credentials to User'}</span>
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* ==================== SET & SEND OTP ONLY MODAL ==================== */}
+        {otpModal && (
+          <div
+            onClick={() => setOtpModal(null)}
+            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <form
+              onSubmit={handleSubmitOtp}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[350px] rounded-[24px] bg-white p-5 shadow-2xl space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-[15px] font-black text-slate-900 flex items-center gap-1.5">
+                    <Lock size={16} className="text-emerald-600" />
+                    Send Login OTP
+                  </h4>
+                  <p className="text-[11px] font-bold text-emerald-700">
+                    {otpModal.order.productTitle || otpModal.order.serviceName} Login OTP
+                  </p>
+                </div>
+                <button type="button" onClick={() => setOtpModal(null)} className="cursor-pointer">
+                  <X size={16} />
+                </button>
+              </div>
+
+              <p className="text-[11.5px] font-semibold text-slate-500">
+                OTP লিখে Send করলে বট সরাসরি ইউজারকে শুধু <b>{otpModal.order.productTitle || otpModal.order.serviceName} Login OTP</b> নোটিফিকেশন পাঠাবে।
+              </p>
+
+              <div>
+                <label className="block text-[10.5px] font-extrabold text-slate-500 uppercase mb-1">
+                  OTP Code *
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  value={otpModal.otp}
+                  onChange={(e) => setOtpModal({ ...otpModal, otp: e.target.value })}
+                  placeholder="e.g. 582914"
+                  className="w-full h-11 px-3.5 rounded-xl bg-emerald-50/60 border-2 border-emerald-300 focus:border-emerald-500 focus:outline-none text-[16px] font-black tracking-widest text-slate-900"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={otpModal.saving}
+                className="w-full h-11 rounded-xl bg-emerald-600 text-white text-[13px] font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                <Send size={14} />
+                <span>{otpModal.saving ? 'Sending OTP...' : 'Send OTP to User'}</span>
               </button>
             </form>
           </div>

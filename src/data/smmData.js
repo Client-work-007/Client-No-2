@@ -28,6 +28,102 @@ export const PLATFORMS = [
   { id: 'freefire', name: 'Free Fire' },
 ];
 
+export const PREMIUM_PLATFORMS = [
+  { id: 'youtube', name: 'YouTube' },
+  { id: 'telegram', name: 'Telegram' },
+  { id: 'netflix', name: 'Netflix' },
+  { id: 'spotify', name: 'Spotify' },
+  { id: 'canva', name: 'Canva Pro' },
+  { id: 'chatgpt', name: 'ChatGPT' },
+  { id: 'capcut', name: 'CapCut Pro' },
+  { id: 'primevideo', name: 'Prime Video' },
+  { id: 'disney', name: 'Disney+' },
+  { id: 'crunchyroll', name: 'Crunchyroll' },
+  { id: 'grammarly', name: 'Grammarly' },
+  { id: 'vpn', name: 'VPN / NordVPN' },
+  { id: 'discord', name: 'Discord Nitro' },
+  { id: 'facebook', name: 'Facebook' },
+  { id: 'instagram', name: 'Instagram' },
+  { id: 'tiktok', name: 'TikTok' },
+  { id: 'others', name: 'Other Premium' },
+];
+
+export const INITIAL_PREMIUM_PRODUCTS = [
+  {
+    id: 'prem-youtube',
+    platform: 'youtube',
+    title: 'YouTube Premium',
+    subtitle: 'Ad-Free Video + YouTube Music • Instant Delivery',
+    badge: 'Popular',
+    plans: [
+      { id: 'yt-1m', label: '1 Month', priceBdt: 140 },
+      { id: 'yt-3m', label: '3 Months', priceBdt: 390 },
+      { id: 'yt-6m', label: '6 Months', priceBdt: 750 },
+      { id: 'yt-12m', label: '1 Year', priceBdt: 1450 },
+    ],
+  },
+  {
+    id: 'prem-telegram',
+    platform: 'telegram',
+    title: 'Telegram Premium',
+    subtitle: 'Official Badge • 4GB Upload • Faster Download',
+    badge: 'Hot',
+    plans: [
+      { id: 'tg-1m', label: '1 Month', priceBdt: 450 },
+      { id: 'tg-3m', label: '3 Months', priceBdt: 1250 },
+      { id: 'tg-6m', label: '6 Months', priceBdt: 2350 },
+      { id: 'tg-12m', label: '1 Year', priceBdt: 3900 },
+    ],
+  },
+  {
+    id: 'prem-netflix',
+    platform: 'netflix',
+    title: 'Netflix 4K UHD',
+    subtitle: 'Private Profile • PIN Lock • Ultra HD 4K',
+    badge: '4K UHD',
+    plans: [
+      { id: 'nf-1m', label: '1 Month', priceBdt: 320 },
+      { id: 'nf-3m', label: '3 Months', priceBdt: 890 },
+      { id: 'nf-6m', label: '6 Months', priceBdt: 1690 },
+    ],
+  },
+  {
+    id: 'prem-spotify',
+    platform: 'spotify',
+    title: 'Spotify Premium',
+    subtitle: 'Ad-Free Music • Offline Download • High Audio',
+    badge: 'Best Value',
+    plans: [
+      { id: 'sp-1m', label: '1 Month', priceBdt: 120 },
+      { id: 'sp-3m', label: '3 Months', priceBdt: 330 },
+      { id: 'sp-12m', label: '1 Year', priceBdt: 1150 },
+    ],
+  },
+  {
+    id: 'prem-canva',
+    platform: 'canva',
+    title: 'Canva Pro',
+    subtitle: 'All Premium Templates • Brand Kit • Magic Studio',
+    badge: 'Creator',
+    plans: [
+      { id: 'cv-1m', label: '1 Month', priceBdt: 80 },
+      { id: 'cv-6m', label: '6 Months', priceBdt: 350 },
+      { id: 'cv-12m', label: '1 Year', priceBdt: 590 },
+    ],
+  },
+  {
+    id: 'prem-chatgpt',
+    platform: 'chatgpt',
+    title: 'ChatGPT Plus',
+    subtitle: 'GPT-4o • Priority Access • Image & Voice',
+    badge: 'AI Pro',
+    plans: [
+      { id: 'gpt-1m', label: '1 Month', priceBdt: 650 },
+      { id: 'gpt-3m', label: '3 Months', priceBdt: 1850 },
+    ],
+  },
+];
+
 // Clean 6 starter categories — Admin can Add, Edit, or Delete any Category & Service from the Admin Panel!
 export const INITIAL_CATEGORIES = [
   {

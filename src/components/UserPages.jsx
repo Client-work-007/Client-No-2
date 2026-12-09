@@ -29,6 +29,11 @@ import {
   CheckCircle2,
   XCircle,
   Wallet,
+  KeyRound,
+  Minus,
+  Plus,
+  Lock,
+  Sparkles,
 } from 'lucide-react';
 import {
   BRAND_NAME,
@@ -44,6 +49,20 @@ import { PlatformBadgeIcon } from './PlatformIcons';
 export function OrdersPage({ orders, formatPrice, onRefreshToast }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [copiedField, setCopiedField] = useState('');
+
+  const copyVal = (label, val) => {
+    if (!val) return;
+    navigator.clipboard?.writeText(String(val)).catch(() => {});
+    setCopiedField(label);
+    setTimeout(() => setCopiedField(''), 1600);
+  };
+
+  const liveSelectedOrder = useMemo(() => {
+    if (!selectedOrder) return null;
+    return orders.find((o) => o.id === selectedOrder.id) || selectedOrder;
+  }, [orders, selectedOrder]);
 
   const counts = useMemo(() => {
     const c = { all: orders.length, Pending: 0, Processing: 0, Completed: 0, Cancelled: 0 };
@@ -139,41 +158,241 @@ export function OrdersPage({ orders, formatPrice, onRefreshToast }) {
         </div>
       ) : (
         <div className="space-y-2.5">
-          {filtered.map((ord) => (
-            <div
-              key={ord.id}
-              className="rounded-[20px] bg-white border border-indigo-100/90 p-3.5 shadow-[0_8px_20px_-12px_rgba(79,70,229,0.2)] space-y-2"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <PlatformBadgeIcon platform={ord.platform || 'facebook'} size={24} />
-                  <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-black">
-                    {ord.id}
+          {filtered.map((ord) => {
+            const isPremium = ord.orderType === 'premium';
+            const hasCreds = Boolean(ord.credentials && (ord.credentials.username || ord.credentials.password));
+            const hasOtp = Boolean(ord.credentials?.otp);
+            return (
+              <div
+                key={ord.id}
+                onClick={() => setSelectedOrder(ord)}
+                className="rounded-[20px] bg-white border border-indigo-100/90 p-3.5 shadow-[0_8px_20px_-12px_rgba(79,70,229,0.2)] space-y-2 cursor-pointer hover:border-indigo-300 active:scale-[0.99] transition"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <PlatformBadgeIcon platform={ord.platform || 'facebook'} size={24} />
+                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-black">
+                      {ord.id}
+                    </span>
+                    {isPremium && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[9.5px] font-black flex items-center gap-0.5">
+                        <Crown size={10} /> PRO
+                      </span>
+                    )}
+                  </div>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-black border ${statusPillStyle(ord.status)}`}>
+                    {ord.status}
                   </span>
                 </div>
-                <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-black border ${statusPillStyle(ord.status)}`}>
-                  {ord.status}
+
+                <p className="text-[12.5px] font-extrabold text-slate-900 leading-snug">
+                  {isPremium ? `${ord.productTitle || ord.serviceName}` : `#${ord.serviceId} · ${ord.serviceName}`}
+                </p>
+
+                {isPremium ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {ord.planLabel && (
+                      <span className="px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 text-[10.5px] font-extrabold">
+                        📅 {ord.planLabel}
+                      </span>
+                    )}
+                    {hasCreds ? (
+                      <span className="px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10.5px] font-black flex items-center gap-1">
+                        <KeyRound size={11} /> View Login Details
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-lg bg-amber-50 text-amber-700 text-[10.5px] font-bold">
+                        ⏳ Processing — Tap to view
+                      </span>
+                    )}
+                    {hasOtp && (
+                      <span className="px-2 py-0.5 rounded-lg bg-cyan-50 text-cyan-700 border border-cyan-200 text-[10px] font-black">
+                        🔐 OTP Ready
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-[11px] font-semibold text-indigo-600/90 truncate bg-indigo-50/50 px-2.5 py-1 rounded-lg">
+                    🔗 {ord.link}
+                  </p>
+                )}
+
+                <div className="flex items-center justify-between text-[11.5px] pt-1 border-t border-slate-100">
+                  <span className="font-bold text-slate-500">
+                    Qty: <b className="text-slate-900">{Number(ord.quantity).toLocaleString()}</b> · {ord.createdAt}
+                  </span>
+                  <span className="font-black text-indigo-700 tabular-nums">
+                    {formatPrice(ord.chargeBdt)}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Order Details & Premium Credentials Modal */}
+      {liveSelectedOrder && (
+        <div
+          onClick={() => setSelectedOrder(null)}
+          className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-3"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[390px] rounded-[26px] bg-white p-5 shadow-2xl border border-indigo-100 space-y-3.5 max-h-[85vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-indigo-50 flex items-center justify-center shrink-0">
+                  <PlatformBadgeIcon platform={liveSelectedOrder.platform || 'youtube'} size={28} />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-[14.5px] font-black text-slate-900 truncate">
+                    {liveSelectedOrder.productTitle || liveSelectedOrder.serviceName}
+                  </h3>
+                  <p className="text-[11px] font-bold text-slate-500">
+                    {liveSelectedOrder.id} · {liveSelectedOrder.createdAt}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedOrder(null)}
+                className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 space-y-1.5 text-[12px] font-bold">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Status</span>
+                <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-black border ${statusPillStyle(liveSelectedOrder.status)}`}>
+                  {liveSelectedOrder.status}
                 </span>
               </div>
-
-              <p className="text-[12.5px] font-extrabold text-slate-900 leading-snug">
-                #{ord.serviceId} · {ord.serviceName}
-              </p>
-
-              <p className="text-[11px] font-semibold text-indigo-600/90 truncate bg-indigo-50/50 px-2.5 py-1 rounded-lg">
-                🔗 {ord.link}
-              </p>
-
-              <div className="flex items-center justify-between text-[11.5px] pt-1 border-t border-slate-100">
-                <span className="font-bold text-slate-500">
-                  Qty: <b className="text-slate-900">{Number(ord.quantity).toLocaleString()}</b> · {ord.createdAt}
-                </span>
-                <span className="font-black text-indigo-700 tabular-nums">
-                  {formatPrice(ord.chargeBdt)}
-                </span>
+              {liveSelectedOrder.planLabel && (
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Package</span>
+                  <span className="text-slate-900 font-black">{liveSelectedOrder.planLabel}</span>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <span className="text-slate-500">Quantity</span>
+                <span className="text-slate-900 font-black">{Number(liveSelectedOrder.quantity).toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Total Paid</span>
+                <span className="text-indigo-700 font-black">{formatPrice(liveSelectedOrder.chargeBdt)}</span>
               </div>
             </div>
-          ))}
+
+            {liveSelectedOrder.orderType === 'premium' ? (
+              liveSelectedOrder.credentials && (liveSelectedOrder.credentials.username || liveSelectedOrder.credentials.password || liveSelectedOrder.credentials.otp) ? (
+                <div className="space-y-2.5">
+                  <p className="text-[11px] font-black text-emerald-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <KeyRound size={13} /> Account Login Credentials
+                  </p>
+
+                  {liveSelectedOrder.credentials.username && (
+                    <div className="rounded-2xl bg-indigo-50/75 border border-indigo-200/80 p-3">
+                      <p className="text-[10px] font-extrabold text-indigo-700 uppercase">Username / Email</p>
+                      <div className="flex items-center justify-between gap-2 mt-1">
+                        <code className="text-[12.5px] font-black text-slate-900 break-all">
+                          {liveSelectedOrder.credentials.username}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => copyVal('username', liveSelectedOrder.credentials.username)}
+                          className="shrink-0 px-2.5 py-1 rounded-xl bg-indigo-600 text-white text-[10.5px] font-black flex items-center gap-1 cursor-pointer"
+                        >
+                          {copiedField === 'username' ? <Check size={11} /> : <Copy size={11} />}
+                          <span>{copiedField === 'username' ? 'Copied' : 'Copy'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {liveSelectedOrder.credentials.password && (
+                    <div className="rounded-2xl bg-indigo-50/75 border border-indigo-200/80 p-3">
+                      <p className="text-[10px] font-extrabold text-indigo-700 uppercase">Password</p>
+                      <div className="flex items-center justify-between gap-2 mt-1">
+                        <code className="text-[12.5px] font-black text-slate-900 break-all">
+                          {liveSelectedOrder.credentials.password}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => copyVal('password', liveSelectedOrder.credentials.password)}
+                          className="shrink-0 px-2.5 py-1 rounded-xl bg-indigo-600 text-white text-[10.5px] font-black flex items-center gap-1 cursor-pointer"
+                        >
+                          {copiedField === 'password' ? <Check size={11} /> : <Copy size={11} />}
+                          <span>{copiedField === 'password' ? 'Copied' : 'Copy'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {liveSelectedOrder.credentials.otp && (
+                    <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[10px] font-extrabold text-emerald-700 uppercase">
+                          🔐 {liveSelectedOrder.productTitle || 'Service'} Login OTP
+                        </p>
+                        {liveSelectedOrder.credentials.otpUpdatedAt && (
+                          <span className="text-[9.5px] font-bold text-emerald-600">
+                            {liveSelectedOrder.credentials.otpUpdatedAt}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-2 mt-1">
+                        <code className="text-[16px] font-black tracking-widest text-emerald-900">
+                          {liveSelectedOrder.credentials.otp}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => copyVal('otp', liveSelectedOrder.credentials.otp)}
+                          className="shrink-0 px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-[10.5px] font-black flex items-center gap-1 cursor-pointer"
+                        >
+                          {copiedField === 'otp' ? <Check size={11} /> : <Copy size={11} />}
+                          <span>{copiedField === 'otp' ? 'Copied' : 'Copy'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {liveSelectedOrder.credentials.note && (
+                    <div className="rounded-xl bg-amber-50 border border-amber-200 p-2.5 text-[11.5px] font-semibold text-amber-900">
+                      📝 {liveSelectedOrder.credentials.note}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-center space-y-1.5">
+                  <Clock size={22} className="mx-auto text-amber-600" />
+                  <p className="text-[12.5px] font-black text-amber-900">Order Processing...</p>
+                  <p className="text-[11px] font-semibold text-amber-800/90 leading-relaxed">
+                    অ্যাডমিন আপনার প্রিমিয়াম অ্যাকাউন্টের Username ও Password ডেলিভারি করলেই বটে নোটিফিকেশন পাবেন এবং এখানে দেখতে পারবেন।
+                  </p>
+                </div>
+              )
+            ) : (
+              <div className="rounded-2xl bg-indigo-50/70 border border-indigo-100 p-3">
+                <p className="text-[10px] font-extrabold text-indigo-700 uppercase">Target Link</p>
+                <code className="block text-[11.5px] font-bold text-slate-800 break-all mt-1">
+                  {liveSelectedOrder.link}
+                </code>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setSelectedOrder(null)}
+              className="w-full h-11 rounded-2xl text-white font-black text-[13px] cursor-pointer active:scale-95 transition"
+              style={{ background: 'linear-gradient(100deg, #4338CA 0%, #0EA5E9 100%)' }}
+            >
+              Close
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -181,36 +400,74 @@ export function OrdersPage({ orders, formatPrice, onRefreshToast }) {
 }
 
 /* ============================================================================
-   2. PREMIUM PAGE (Video 00:30–00:34 Layout + Custom Indigo/Cyan Palette)
+   2. PREMIUM SUBSCRIPTION STORE (YouTube Premium, Telegram Premium, Netflix, etc.)
    ============================================================================ */
-export function PremiumPage({ categories, onSelectPlatformAndGoHome }) {
+export function PremiumPage({
+  premiumProducts = [],
+  balanceBdt = 0,
+  formatPrice,
+  onBuyPremium,
+  onGoToOrders,
+}) {
   const [search, setSearch] = useState('');
+  const [selectedProd, setSelectedProd] = useState(null);
+  const [selectedPlanId, setSelectedPlanId] = useState('');
+  const [qty, setQty] = useState(1);
+  const [buyerNote, setBuyerNote] = useState('');
+  const [buying, setBuying] = useState(false);
+  const [buyErr, setBuyErr] = useState('');
+  const [successOrder, setSuccessOrder] = useState(null);
 
-  const premiumGroups = useMemo(() => {
-    const map = {};
-    for (const cat of categories) {
-      if (!cat.isPremium && categories.some((c) => c.isPremium)) continue;
-      if (!map[cat.platform]) {
-        map[cat.platform] = { platform: cat.platform, count: 0, categories: [] };
-      }
-      map[cat.platform].count += cat.services.length;
-      map[cat.platform].categories.push(cat);
-    }
-    const list = Object.values(map);
+  const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter(
-      (g) =>
-        g.platform.toLowerCase().includes(q) ||
-        g.categories.some(
-          (c) =>
-            c.name.toLowerCase().includes(q) ||
-            c.services.some((s) => String(s.id).includes(q) || s.name.toLowerCase().includes(q))
-        )
+    if (!q) return premiumProducts;
+    return premiumProducts.filter(
+      (p) =>
+        String(p.title).toLowerCase().includes(q) ||
+        String(p.platform).toLowerCase().includes(q) ||
+        String(p.subtitle || '').toLowerCase().includes(q) ||
+        (p.plans || []).some((pl) => String(pl.label).toLowerCase().includes(q))
     );
-  }, [categories, search]);
+  }, [premiumProducts, search]);
 
-  const platTitle = (p) => p.charAt(0).toUpperCase() + p.slice(1);
+  const openProductModal = (prod) => {
+    setSelectedProd(prod);
+    setSelectedPlanId(prod.plans?.[0]?.id || '');
+    setQty(1);
+    setBuyerNote('');
+    setBuyErr('');
+  };
+
+  const activePlan = useMemo(() => {
+    if (!selectedProd) return null;
+    return (selectedProd.plans || []).find((p) => p.id === selectedPlanId) || selectedProd.plans?.[0] || null;
+  }, [selectedProd, selectedPlanId]);
+
+  const totalChargeBdt = activePlan ? Number(activePlan.priceBdt) * qty : 0;
+
+  const handleConfirmBuy = async () => {
+    if (!selectedProd || !activePlan || buying) return;
+    if (balanceBdt < totalChargeBdt) {
+      setBuyErr(`পর্যাপ্ত ব্যালেন্স নেই! প্রয়োজন ${formatPrice(totalChargeBdt)}, আপনার ব্যালেন্স ${formatPrice(balanceBdt)}।`);
+      return;
+    }
+    setBuying(true);
+    setBuyErr('');
+    try {
+      const created = await onBuyPremium({
+        productId: selectedProd.id,
+        planId: activePlan.id,
+        quantity: qty,
+        buyerNote: buyerNote.trim(),
+      });
+      setSelectedProd(null);
+      setSuccessOrder(created);
+    } catch (err) {
+      setBuyErr(err?.message || 'অর্ডার করতে সমস্যা হয়েছে।');
+    } finally {
+      setBuying(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -226,20 +483,12 @@ export function PremiumPage({ categories, onSelectPlatformAndGoHome }) {
             <Crown size={24} strokeWidth={2.4} />
           </span>
           <div className="min-w-0">
-            <h2 className="text-[17px] font-black text-white leading-tight">প্রিমিয়াম সার্ভিস</h2>
+            <h2 className="text-[17px] font-black text-white leading-tight">প্রিমিয়াম সাবস্ক্রিপশন</h2>
             <p className="text-[11px] font-semibold text-indigo-100/85 mt-0.5 leading-snug">
-              ভালো মানের • নির্ভরযোগ্য • দ্রুত ডেলিভারি
+              YouTube, Telegram, Netflix ও আরও অনেক প্রিমিয়াম প্যাকেজ
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => onSelectPlatformAndGoHome('all')}
-          className="shrink-0 px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 text-[10.5px] font-black flex items-center gap-1 shadow-md active:scale-95 transition cursor-pointer"
-        >
-          <Zap size={12} className="fill-slate-950" />
-          <span>সরাসরি অর্ডার</span>
-        </button>
       </div>
 
       {/* Search Bar */}
@@ -249,30 +498,253 @@ export function PremiumPage({ categories, onSelectPlatformAndGoHome }) {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by ID or name..."
+          placeholder="YouTube, Telegram, Netflix খুঁজুন..."
           className="w-full h-[46px] pl-10 pr-4 rounded-[16px] bg-white border border-indigo-100 focus:border-indigo-500 focus:outline-none text-[13px] font-semibold text-slate-800 placeholder:text-slate-400 shadow-xs"
         />
       </div>
 
-      {/* 2-Column Premium Platform Cards */}
-      <div className="grid grid-cols-2 gap-3">
-        {premiumGroups.map((grp) => (
-          <button
-            key={grp.platform}
-            type="button"
-            onClick={() => onSelectPlatformAndGoHome(grp.platform)}
-            className="rounded-[22px] bg-white border border-indigo-100/90 p-5 shadow-[0_10px_24px_-12px_rgba(79,70,229,0.22)] flex flex-col items-center text-center gap-2 hover:border-indigo-300 active:scale-95 transition cursor-pointer"
+      {/* 2-Column Premium Subscription Cards */}
+      {filteredProducts.length === 0 ? (
+        <div className="py-14 text-center space-y-2">
+          <Crown size={34} className="mx-auto text-indigo-300" />
+          <p className="text-[13.5px] font-extrabold text-slate-500">কোনো প্রিমিয়াম সার্ভিস পাওয়া যায়নি</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          {filteredProducts.map((prod) => {
+            const minPrice = prod.plans?.length
+              ? Math.min(...prod.plans.map((p) => Number(p.priceBdt) || 0))
+              : 0;
+            return (
+              <button
+                key={prod.id}
+                type="button"
+                onClick={() => openProductModal(prod)}
+                className="relative rounded-[22px] bg-white border border-indigo-100/90 p-4 shadow-[0_10px_24px_-12px_rgba(79,70,229,0.22)] flex flex-col items-center text-center gap-2 hover:border-indigo-400 active:scale-95 transition cursor-pointer"
+              >
+                {prod.badge && (
+                  <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[9px] font-black">
+                    {prod.badge}
+                  </span>
+                )}
+                <div className="w-14 h-14 rounded-2xl bg-indigo-50/75 flex items-center justify-center mt-1">
+                  <PlatformBadgeIcon platform={prod.platform} size={36} />
+                </div>
+                <p className="text-[13.5px] font-black text-slate-900 leading-tight mt-0.5">
+                  {prod.title}
+                </p>
+                <p className="text-[11.5px] font-black text-indigo-700">
+                  {formatPrice(minPrice)} থেকে
+                </p>
+                <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600 text-[10px] font-extrabold">
+                  {prod.plans?.length || 0}টি প্যাকেজ
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Buy Premium Package Modal */}
+      {selectedProd && (
+        <div
+          onClick={() => setSelectedProd(null)}
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[395px] rounded-[26px] bg-white p-5 shadow-2xl border border-indigo-100 space-y-4 max-h-[88vh] overflow-y-auto"
           >
-            <div className="w-13 h-13 rounded-2xl bg-indigo-50/70 flex items-center justify-center">
-              <PlatformBadgeIcon platform={grp.platform} size={34} />
+            {/* Header */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center shrink-0">
+                  <PlatformBadgeIcon platform={selectedProd.platform} size={32} />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-[16px] font-black text-slate-900 truncate">{selectedProd.title}</h3>
+                  <p className="text-[11px] font-semibold text-slate-500 truncate">
+                    {selectedProd.subtitle || 'Instant Delivery • Full Warranty'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedProd(null)}
+                className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <X size={16} />
+              </button>
             </div>
-            <p className="text-[14px] font-black text-slate-900 mt-1">{platTitle(grp.platform)}</p>
-            <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-extrabold">
-              {grp.count}টি সার্ভিস
-            </span>
-          </button>
-        ))}
-      </div>
+
+            {/* Duration / Package Selector */}
+            <div className="space-y-2">
+              <p className="text-[10.5px] font-extrabold text-slate-600 uppercase tracking-wider">
+                ১. প্যাকেজ / মেয়াদ সিলেক্ট করুন
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {(selectedProd.plans || []).map((plan) => {
+                  const isSel = plan.id === activePlan?.id;
+                  return (
+                    <button
+                      key={plan.id}
+                      type="button"
+                      onClick={() => setSelectedPlanId(plan.id)}
+                      className={`p-3 rounded-2xl border-2 text-left transition cursor-pointer ${
+                        isSel
+                          ? 'border-indigo-600 bg-indigo-50/70 shadow-xs'
+                          : 'border-slate-200 bg-white hover:border-indigo-200'
+                      }`}
+                    >
+                      <p className="text-[12px] font-black text-slate-900">{plan.label}</p>
+                      <p className="text-[14px] font-black text-indigo-700 mt-0.5 tabular-nums">
+                        {formatPrice(plan.priceBdt)}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Quantity Stepper */}
+            <div className="flex items-center justify-between rounded-2xl bg-slate-50 border border-indigo-100 p-3">
+              <div>
+                <p className="text-[11.5px] font-black text-slate-800">২. কতটি প্যাকেজ নিবেন?</p>
+                <p className="text-[10px] font-semibold text-slate-500">প্যাকেজের সংখ্যা কমাতে বা বাড়াতে পারবেন</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setQty((q) => Math.max(1, q - 1))}
+                  className="w-9 h-9 rounded-xl bg-white border border-indigo-200 text-indigo-700 flex items-center justify-center active:scale-90 transition cursor-pointer"
+                >
+                  <Minus size={15} strokeWidth={2.6} />
+                </button>
+                <span className="w-8 text-center text-[15px] font-black text-slate-900 tabular-nums">
+                  {qty}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setQty((q) => Math.min(20, q + 1))}
+                  className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center active:scale-90 transition cursor-pointer"
+                >
+                  <Plus size={15} strokeWidth={2.6} />
+                </button>
+              </div>
+            </div>
+
+            {/* Optional Note */}
+            <div>
+              <label className="block text-[10.5px] font-extrabold text-slate-600 uppercase mb-1">
+                নোট / ইমেইল / ইউজারনেম (ঐচ্ছিক)
+              </label>
+              <input
+                type="text"
+                value={buyerNote}
+                onChange={(e) => setBuyerNote(e.target.value)}
+                placeholder="যদি কোনো বিশেষ তথ্য দিতে চান..."
+                className="w-full h-10 px-3.5 rounded-xl bg-slate-50 border border-indigo-100 focus:border-indigo-500 focus:outline-none text-[12.5px] font-semibold"
+              />
+            </div>
+
+            {/* Total Summary */}
+            <div className="rounded-2xl bg-indigo-50/80 border border-indigo-200/80 p-3.5 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-extrabold text-indigo-700 uppercase">মোট মূল্য ({qty}×)</p>
+                <p className="text-[20px] font-black text-slate-900 tabular-nums">
+                  {formatPrice(totalChargeBdt)}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-bold text-slate-500">আপনার ব্যালেন্স</p>
+                <p className={`text-[13px] font-black tabular-nums ${balanceBdt >= totalChargeBdt ? 'text-emerald-600' : 'text-rose-600'}`}>
+                  {formatPrice(balanceBdt)}
+                </p>
+              </div>
+            </div>
+
+            {buyErr && (
+              <p className="text-[11.5px] font-bold text-rose-600 bg-rose-50 px-3 py-2 rounded-xl border border-rose-200">
+                {buyErr}
+              </p>
+            )}
+
+            <button
+              type="button"
+              disabled={buying || !activePlan}
+              onClick={handleConfirmBuy}
+              className="w-full h-12 rounded-2xl text-white font-black text-[14px] flex items-center justify-center gap-2 active:scale-[0.98] transition cursor-pointer disabled:opacity-60"
+              style={{
+                background: 'linear-gradient(100deg, #4338CA 0%, #6366F1 48%, #0EA5E9 100%)',
+                boxShadow: '0 12px 24px -8px rgba(79,70,229,0.6)',
+              }}
+            >
+              <CheckCircle2 size={17} />
+              <span>{buying ? 'Processing...' : `Buy Now (${formatPrice(totalChargeBdt)})`}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Order Processing Success Popup */}
+      {successOrder && (
+        <div
+          onClick={() => setSuccessOrder(null)}
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[350px] rounded-[28px] bg-white p-6 shadow-2xl border border-indigo-100 text-center space-y-4"
+          >
+            <div
+              className="w-16 h-16 mx-auto rounded-full text-white flex items-center justify-center shadow-lg"
+              style={{ background: 'linear-gradient(135deg, #4F46E5 0%, #0EA5E9 100%)' }}
+            >
+              <Crown size={30} strokeWidth={2.4} />
+            </div>
+            <div className="space-y-1">
+              <span className="inline-block px-3 py-1 rounded-full bg-cyan-50 border border-cyan-200 text-cyan-700 text-[10.5px] font-black uppercase">
+                ORDER PROCESSING
+              </span>
+              <h3 className="text-[17px] font-black text-slate-900 pt-1">
+                প্রিমিয়াম অর্ডার সফল হয়েছে!
+              </h3>
+              <p className="text-[12px] font-semibold text-slate-500 leading-relaxed">
+                অ্যাডমিন আপনার অ্যাকাউন্টের Username ও Password ডেলিভারি করলেই বটে নোটিফিকেশন পাবেন এবং Orders পেজেও দেখতে পারবেন।
+              </p>
+            </div>
+            <div className="rounded-2xl bg-indigo-50/70 border border-indigo-100 p-3 text-left text-[12px] space-y-1 font-bold text-slate-700">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Order ID:</span>
+                <span className="text-indigo-700 font-black">{successOrder.id}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Service:</span>
+                <span className="font-black text-slate-900">{successOrder.productTitle}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Package:</span>
+                <span>{successOrder.planLabel} (×{successOrder.quantity})</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Paid:</span>
+                <span className="text-emerald-600 font-black">{formatPrice(successOrder.chargeBdt)}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSuccessOrder(null);
+                onGoToOrders?.();
+              }}
+              className="w-full h-11 rounded-2xl text-white font-black text-[13px] cursor-pointer active:scale-95 transition"
+              style={{ background: 'linear-gradient(100deg, #4338CA 0%, #0EA5E9 100%)' }}
+            >
+              View in Orders →
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
