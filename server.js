@@ -814,10 +814,29 @@ app.post('/api/admin/settings', async (req, res) => {
 // ==================== SERVE BUILT REACT FRONTEND ====================
 const distDir = path.join(__dirname, 'dist');
 if (fs.existsSync(distDir)) {
-  app.use(express.static(distDir));
-  app.use((req, res) => {
+  const sendFreshIndex = (_req, res) => {
+    res.set({
+      'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+      Pragma: 'no-cache',
+      Expires: '0',
+    });
     res.sendFile(path.join(distDir, 'index.html'));
-  });
+  };
+
+  app.get('/', sendFreshIndex);
+  app.use(
+    express.static(distDir, {
+      index: false,
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('index.html')) {
+          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+          res.setHeader('Pragma', 'no-cache');
+          res.setHeader('Expires', '0');
+        }
+      },
+    })
+  );
+  app.use(sendFreshIndex);
 }
 
 initStore().then(() => {

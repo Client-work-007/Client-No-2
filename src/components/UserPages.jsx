@@ -349,33 +349,49 @@ export function FundsPage({
   const methodIcon = (m) => {
     if (m.id === 'bkash') {
       return (
-        <span className="w-12 h-12 rounded-2xl bg-[#FFF0F6] border border-[#E2136E]/20 flex items-center justify-center shadow-xs shrink-0 p-2">
-          <img src="/payment-logos/bkash.svg" alt="bKash" className="w-full h-full object-contain" />
+        <span className="w-11 h-11 bg-white rounded-xl p-1.5 shadow-sm border border-slate-100 flex items-center justify-center shrink-0">
+          <img
+            src="https://trustpay-bot.com/app/bkash.png"
+            alt="bKash"
+            className="w-full h-full object-contain"
+          />
         </span>
       );
     }
     if (m.id === 'nagad') {
       return (
-        <span className="w-12 h-12 rounded-2xl bg-[#FFF5EC] border border-[#F6921E]/25 flex items-center justify-center shadow-xs shrink-0 p-1.5">
-          <img src="/payment-logos/nagad.svg" alt="Nagad" className="w-full h-full object-contain" />
+        <span className="w-11 h-11 bg-white rounded-xl p-1.5 shadow-sm border border-slate-100 flex items-center justify-center shrink-0">
+          <img
+            src="https://trustpay-bot.com/app/nagad.png"
+            alt="Nagad"
+            className="w-full h-full object-contain"
+          />
         </span>
       );
     }
     if (m.id === 'usdt_bep20') {
       return (
-        <span className="relative w-12 h-12 rounded-2xl bg-[#ECFDF5] border border-[#26A17B]/25 flex items-center justify-center shadow-xs shrink-0 p-2">
-          <img src="/payment-logos/usdt.svg" alt="USDT BEP-20" className="w-full h-full object-contain" />
-          <img
-            src="/payment-logos/bnb.svg"
-            alt="BEP-20"
-            className="w-[18px] h-[18px] rounded-full ring-2 ring-white absolute -bottom-1 -right-1 shadow-xs"
-          />
+        <span className="w-11 h-11 rounded-xl shadow-sm flex items-center justify-center shrink-0 overflow-hidden">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="100%" height="100%" aria-label="USDT BEP-20">
+            <circle cx="28" cy="28" r="28" fill="#26A17B" />
+            <path
+              fill="#FFFFFF"
+              d="M37.2,16H18.8c-0.4,0-0.8,0.3-0.8,0.8v4.8c0,0.4,0.3,0.8,0.8,0.8h6.4v3.1c-5.7,0.3-10,1.4-10,2.8c0,1.3,4.3,2.5,10,2.8v9.9c0,0.4,0.3,0.8,0.8,0.8h3.6c0.4,0,0.8-0.3,0.8-0.8v-9.9c5.7-0.3,10-1.4,10-2.8c0-1.3-4.3-2.5-10-2.8v-3.1h6.4c0.4,0,0.8-0.3,0.8-0.8v-4.8C38,16.3,37.6,16,37.2,16z M28,29.1c-4.9,0-8.6-0.8-8.6-1.8c0-1,3.7-1.8,8.6-1.8s8.6,0.8,8.6,1.8C36.6,28.3,32.9,29.1,28,29.1z"
+            />
+          </svg>
         </span>
       );
     }
     return (
-      <span className="w-12 h-12 rounded-2xl bg-[#F0F9FF] border border-[#0098EA]/25 flex items-center justify-center shadow-xs shrink-0 p-1.5">
-        <img src="/payment-logos/gram.svg" alt="GRAM (TON)" className="w-full h-full object-contain" />
+      <span className="w-11 h-11 rounded-xl shadow-sm flex items-center justify-center shrink-0 overflow-hidden">
+        <svg width="100%" height="100%" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="GRAM (TON)">
+          <circle cx="28" cy="28" r="28" fill="#0098EA" />
+          <circle cx="28" cy="28" r="27.25" stroke="white" strokeOpacity="0.22" strokeWidth="1.2" />
+          <path
+            d="M37.5603 15.6277H18.4386C14.9228 15.6277 12.6944 19.4202 14.4632 22.4861L26.2644 42.9409C27.0345 44.2765 28.9644 44.2765 29.7345 42.9409L41.5381 22.4861C43.3045 19.4251 41.0761 15.6277 37.5627 15.6277H37.5603ZM26.2548 36.8068L23.6847 31.8327L17.4833 20.7414C17.0742 20.0315 17.5795 19.1218 18.4362 19.1218H26.2524V36.8092L26.2548 36.8068ZM38.5108 20.739L32.3118 31.8351L29.7417 36.8068V19.1194H37.5579C38.4146 19.1194 38.9199 20.0291 38.5108 20.739Z"
+            fill="white"
+          />
+        </svg>
       </span>
     );
   };
