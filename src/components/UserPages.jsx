@@ -1657,6 +1657,7 @@ export function SettingsPage({
   favorites = {},
   leaderboard = [],
   botStats = null,
+  referralData = null,
   formatPrice,
   onNavigate,
   onSelectFavoriteService,
@@ -1683,6 +1684,7 @@ export function SettingsPage({
         favorites={favorites}
         leaderboard={leaderboard}
         botStats={botStats}
+        referralData={referralData}
         formatPrice={formatPrice}
         onSelectFavoriteService={(srv) => {
           setSubPage(null);

@@ -60,6 +60,7 @@ export function SettingsSubPage({
   favorites,
   leaderboard,
   botStats,
+  referralData,
   formatPrice,
   onSelectFavoriteService,
 }) {
@@ -217,12 +218,21 @@ export function SettingsSubPage({
 
   /* 3. MY TEAM & REFERRAL PAGE */
   if (pageKey === 'team') {
-    const refLink = `https://t.me/RounukSmmPanel_Bot?start=ref_${tgUser?.id || '8799135330'}`;
+    const botUser = referralData?.botUsername || 'RounukSmmPanel_Bot';
+    const uid = tgUser?.id || '8799135330';
+    const refLink = `https://t.me/${botUser}?start=ref_${uid}`;
+    const shareText = encodeURIComponent(`⚡ ${BRAND_NAME} — বাংলাদেশের দ্রুততম SMM Panel ও প্রিমিয়াম সার্ভিস! আমার লিংকে জয়েন করুন:`);
+    const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(refLink)}&text=${shareText}`;
+    const invitedUsers = referralData?.invitedUsers || [];
+    const commissionLogs = referralData?.commissionLogs || [];
+    const totalInvited = referralData?.totalInvited || invitedUsers.length;
+    const totalEarnedBdt = Number(referralData?.totalEarnedBdt || 0);
+
     return (
       <div className="space-y-4">
         <SubPageHeader
           title="আমার টিম ও রেফারেল"
-          subtitle="বন্ধুদের ইনভাইট করে লাইফটাইম ৫% বোনাস আয় করুন"
+          subtitle="বন্ধুদের ইনভাইট করে প্রতিটি ডিপোজিটে ৫% ফ্রি বোনাস পান"
           icon={<Users size={17} className="text-indigo-600" />}
           onBack={onBack}
         />
@@ -232,15 +242,36 @@ export function SettingsSubPage({
           style={{ background: 'linear-gradient(135deg, #1E1B4B 0%, #4338CA 52%, #0EA5E9 100%)' }}
         >
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-black uppercase">
-            <Gift size={11} /> 5% Referral Bonus
+            <Gift size={11} /> 5% Lifetime Deposit Bonus
           </span>
           <h3 className="text-[18px] font-black leading-snug">প্রতিটি রেফার ডিপোজিটে ৫% ফ্রি বোনাস!</h3>
           <p className="text-[11.5px] font-semibold text-indigo-100/90 leading-relaxed">
-            আপনার নিচের রেফার লিংক বন্ধুদের সাথে শেয়ার করুন। তারা জয়েন করে ব্যালেন্স যোগ করলেই আপনার অ্যাকাউন্টে ৫% বোনাস যোগ হবে।
+            আপনার রেফার লিংকে বন্ধু জয়েন করে যখনই ব্যালেন্স ডিপোজিট করবে (bKash, Nagad, USDT বা GRAM), সাথে সাথে ডিপোজিটের ৫% টাকা আপনার মেইন ব্যালেন্সে অটো যোগ হয়ে যাবে!
           </p>
         </div>
 
-        <div className="rounded-[22px] bg-white border border-indigo-100 p-4 shadow-xs space-y-2.5">
+        {/* Live Referral Stats Grid */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="rounded-[18px] bg-white border border-indigo-100 p-3.5 shadow-xs">
+            <p className="text-[10.5px] font-bold text-slate-500">মোট রেফার</p>
+            <p className="text-[20px] font-black text-indigo-700 mt-0.5 tabular-nums">{totalInvited} জন</p>
+          </div>
+          <div className="rounded-[18px] bg-white border border-emerald-100 p-3.5 shadow-xs">
+            <p className="text-[10.5px] font-bold text-slate-500">মোট রেফার আয়</p>
+            <p className="text-[20px] font-black text-emerald-600 mt-0.5 tabular-nums">{formatPrice(totalEarnedBdt)}</p>
+          </div>
+          <div className="rounded-[18px] bg-white border border-indigo-100 p-3.5 shadow-xs">
+            <p className="text-[10.5px] font-bold text-slate-500">ডিপোজিট কমিশন</p>
+            <p className="text-[18px] font-black text-indigo-700 mt-0.5">5% (লাইফটাইম)</p>
+          </div>
+          <div className="rounded-[18px] bg-white border border-indigo-100 p-3.5 shadow-xs">
+            <p className="text-[10.5px] font-bold text-slate-500">আপনার ইউআইডি</p>
+            <p className="text-[14px] font-black text-slate-900 mt-1.5">{uid}</p>
+          </div>
+        </div>
+
+        {/* Unique Referral Link + Copy + Share */}
+        <div className="rounded-[22px] bg-white border border-indigo-100 p-4 shadow-xs space-y-3">
           <p className="text-[10.5px] font-extrabold text-indigo-700 uppercase">আপনার ইউনিক রেফার লিংক</p>
           <div className="rounded-xl bg-indigo-50/75 border border-indigo-200/80 p-3 flex items-center justify-between gap-2">
             <code className="text-[11.5px] font-bold text-slate-800 break-all">{refLink}</code>
@@ -253,18 +284,79 @@ export function SettingsSubPage({
               <span>{copied === 'ref' ? 'Copied' : 'Copy'}</span>
             </button>
           </div>
+          <a
+            href={shareUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full h-11 rounded-2xl text-white font-black text-[13px] flex items-center justify-center gap-2 shadow-sm"
+            style={{ background: 'linear-gradient(100deg, #4338CA 0%, #0EA5E9 100%)' }}
+          >
+            <span>Telegram-এ বন্ধুদের শেয়ার করুন</span>
+            <ExternalLink size={14} />
+          </a>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-[18px] bg-white border border-indigo-100 p-4 text-center shadow-xs">
-            <p className="text-[10.5px] font-bold text-slate-500">রেফার কমিশন</p>
-            <p className="text-[22px] font-black text-indigo-700 mt-1">5%</p>
-          </div>
-          <div className="rounded-[18px] bg-white border border-indigo-100 p-4 text-center shadow-xs">
-            <p className="text-[10.5px] font-bold text-slate-500">আপনার ইউআইডি</p>
-            <p className="text-[14px] font-black text-slate-900 mt-2">{tgUser?.id || '8799135330'}</p>
-          </div>
+        {/* Invited Members List */}
+        <div className="space-y-2">
+          <h4 className="px-1 text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
+            👥 আপনার রেফার করা সদস্যরা ({invitedUsers.length})
+          </h4>
+          {invitedUsers.length === 0 ? (
+            <div className="rounded-[20px] bg-white border border-indigo-100 p-5 text-center space-y-1">
+              <p className="text-[12.5px] font-black text-slate-600">এখনো কেউ আপনার লিংকে জয়েন করেনি</p>
+              <p className="text-[11px] font-semibold text-slate-400">
+                উপরের লিংক বন্ধুদের পাঠান — তারা জয়েন করে ডিপোজিট করলেই ৫% বোনাস পাবেন!
+              </p>
+            </div>
+          ) : (
+            invitedUsers.map((mem) => (
+              <div
+                key={mem.userId}
+                className="rounded-[18px] bg-white border border-indigo-100 p-3.5 flex items-center justify-between gap-2 shadow-xs"
+              >
+                <div className="min-w-0">
+                  <p className="text-[13px] font-black text-slate-900 truncate">{mem.name}</p>
+                  <p className="text-[10.5px] font-semibold text-slate-400">
+                    UID: {mem.userId} · {mem.createdAt}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-[12px] font-black text-indigo-700 tabular-nums">
+                    {formatPrice(mem.totalDepositBdt)}
+                  </p>
+                  <span className={`text-[9.5px] font-black px-2 py-0.5 rounded-full ${mem.totalDepositBdt > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                    {mem.totalDepositBdt > 0 ? 'Active' : 'Joined'}
+                  </span>
+                </div>
+              </div>
+            ))
+          )}
         </div>
+
+        {/* Recent 5% Commission History */}
+        {commissionLogs.length > 0 && (
+          <div className="space-y-2">
+            <h4 className="px-1 text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
+              💰 সাম্প্রতিক ৫% বোনাস হিস্ট্রি
+            </h4>
+            {commissionLogs.map((log) => (
+              <div
+                key={log.id}
+                className="rounded-[18px] bg-white border border-emerald-100 p-3.5 flex items-center justify-between gap-2 shadow-xs"
+              >
+                <div className="min-w-0">
+                  <p className="text-[12.5px] font-black text-slate-900 truncate">
+                    {log.referredUserName} · Deposit {formatPrice(log.depositAmountBdt)}
+                  </p>
+                  <p className="text-[10.5px] font-semibold text-slate-400">{log.createdAt}</p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[12px] font-black shrink-0 tabular-nums">
+                  +{formatPrice(log.bonusBdt)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     );
   }

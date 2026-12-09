@@ -246,6 +246,7 @@ const memStore = {
   orders: new Map(),
   deposits: new Map(),
   withdraws: new Map(),
+  referrals: new Map(),
   settings: new Map(),
 };
 let supabaseReady = false;
@@ -354,6 +355,8 @@ async function getOrCreateUser(userId, name = '', username = '') {
       balanceBdt: 0,
       totalDepositBdt: 0,
       totalSpentBdt: 0,
+      referredBy: '',
+      referralEarningsBdt: 0,
       createdAt: formatBdTime(),
       ts: Date.now(),
     };
@@ -365,25 +368,123 @@ async function getOrCreateUser(userId, name = '', username = '') {
   return u;
 }
 
+function parseReferrerId(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const cleaned = s.replace(/^ref_/i, '').trim();
+  return /^\d{4,20}$/.test(cleaned) ? cleaned : '';
+}
+
+async function bindReferralIfEligible(user, rawRefParam) {
+  const refId = parseReferrerId(rawRefParam);
+  if (!refId || !user || !user.userId) return false;
+  if (String(refId) === String(user.userId)) return false; // No self-referral
+  if (user.referredBy) return false; // Already referred by someone
+  if (Number(user.totalDepositBdt || 0) > 0) return false; // Existing depositing user cannot be re-referred
+
+  user.referredBy = refId;
+  user.referredAt = formatBdTime();
+  await dbSet('users', user.userId, user);
+
+  if (bot && /^\d+$/.test(refId)) {
+    bot.sendMessage(
+      refId,
+      [
+        `🎉 <b>নতুন রেফারেল জয়েন করেছে!</b>`,
+        '',
+        `<blockquote>👤 <b>নাম:</b> ${escapeHtml(user.name || 'User')}`,
+        `🆔 <b>UID:</b> <code>${escapeHtml(user.userId)}</code></blockquote>`,
+        '',
+        `💰 সে যখনই ব্যালেন্স ডিপোজিট করবে, সাথে সাথে আপনি তার ডিপোজিটের <b>৫% বোনাস</b> আপনার মেইন ব্যালেন্সে পাবেন! ⚡`,
+      ].join('\n'),
+      { parse_mode: 'HTML', disable_web_page_preview: true }
+    ).catch(() => {});
+  }
+  return true;
+}
+
+async function creditReferralBonusForDeposit(depositorUser, depositAmountBdt, depositId) {
+  try {
+    const refId = String(depositorUser?.referredBy || '').trim();
+    if (!refId || refId === String(depositorUser.userId)) return null;
+    const bonusBdt = roundBdt(Number(depositAmountBdt || 0) * 0.05);
+    if (bonusBdt <= 0) return null;
+
+    const referrer = await getOrCreateUser(refId);
+    referrer.balanceBdt = roundBdt((referrer.balanceBdt || 0) + bonusBdt);
+    referrer.referralEarningsBdt = roundBdt((referrer.referralEarningsBdt || 0) + bonusBdt);
+    await dbSet('users', referrer.userId, referrer);
+
+    const log = {
+      id: `REF-${Date.now()}-${Math.floor(100 + Math.random() * 899)}`,
+      referrerId: referrer.userId,
+      referredUserId: depositorUser.userId,
+      referredUserName: depositorUser.name || 'User',
+      depositId: String(depositId || ''),
+      depositAmountBdt: roundBdt(depositAmountBdt),
+      bonusBdt,
+      createdAt: formatBdTime(),
+      ts: Date.now(),
+    };
+    await dbSet('referrals', log.id, log);
+
+    if (bot && /^\d+$/.test(referrer.userId)) {
+      bot.sendMessage(
+        referrer.userId,
+        [
+          `🎉 <b>৫% রেফারেল বোনাস যোগ হয়েছে!</b>`,
+          '',
+          `<blockquote>👤 <b>রেফার ইউজার:</b> ${escapeHtml(depositorUser.name || 'User')}`,
+          `💳 <b>ডিপোজিট পরিমাণ:</b> ৳${Number(depositAmountBdt).toFixed(2)}`,
+          `🎁 <b>আপনার ৫% বোনাস:</b> <b>+৳${bonusBdt.toFixed(2)}</b>`,
+          `💰 <b>নতুন ব্যালেন্স:</b> <b>৳${referrer.balanceBdt.toFixed(2)}</b></blockquote>`,
+          '',
+          `ধন্যবাদ — <b>${escapeHtml(BRAND_NAME)}</b> ⚡`,
+        ].join('\n'),
+        { parse_mode: 'HTML', disable_web_page_preview: true }
+      ).catch(() => {});
+    }
+    return log;
+  } catch (e) {
+    console.warn('[Referral Bonus Error]:', e.message);
+    return null;
+  }
+}
+
 // ==================== TELEGRAM BOT SETUP ====================
 let bot = null;
+let botUsername = String(process.env.BOT_USERNAME || 'RounukSmmPanel_Bot').replace(/^@/, '').trim();
 if (BOT_TOKEN) {
   bot = new TelegramBot(BOT_TOKEN, { polling: true });
+  bot.getMe().then((me) => {
+    if (me?.username) {
+      botUsername = me.username;
+      console.log(`[Bot] Connected as @${botUsername}`);
+    }
+  }).catch(() => {});
   bot.on('polling_error', (err) => {
     if (!String(err?.message || '').includes('409')) {
       console.warn('[Bot polling warning]:', err?.message || err);
     }
   });
 
-  // /start command -> Launch Mini App
-  bot.onText(/^\/start/i, async (msg) => {
+  // /start [ref_123456] command -> Bind Referral & Launch Mini App
+  bot.onText(/^\/start(?:\s+(.+))?/i, async (msg, match) => {
     const chatId = msg.chat.id;
     const u = msg.from || {};
-    await getOrCreateUser(u.id, [u.first_name, u.last_name].filter(Boolean).join(' ') || 'User', u.username || '');
-    const webAppUrl = APP_URL || 'https://t.me/RounukSmmPanel_Bot';
+    const startParam = String(match?.[1] || '').trim();
+    const userObj = await getOrCreateUser(
+      u.id,
+      [u.first_name, u.last_name].filter(Boolean).join(' ') || 'User',
+      u.username || ''
+    );
+    if (startParam) {
+      await bindReferralIfEligible(userObj, startParam);
+    }
+    const webAppUrl = APP_URL || `https://t.me/${botUsername}`;
     const keyboard = APP_URL
       ? [[{ text: `🚀 Open ${BRAND_NAME}`, web_app: { url: webAppUrl } }]]
-      : [[{ text: `🚀 ${BRAND_NAME}`, url: 'https://t.me/RounukSmmPanel_Bot' }]];
+      : [[{ text: `🚀 ${BRAND_NAME}`, url: `https://t.me/${botUsername}` }]];
 
     const welcome = [
       `<b>⚡ স্বাগতম — ${escapeHtml(BRAND_NAME)}</b>`,
@@ -612,6 +713,9 @@ async function approveDepositById(depId) {
   u.totalDepositBdt = roundBdt((u.totalDepositBdt || 0) + Number(dep.amountBdt));
   await dbSet('users', u.userId, u);
 
+  // Automatic 5% referral bonus to whoever invited this user
+  await creditReferralBonusForDeposit(u, Number(dep.amountBdt), dep.id);
+
   if (bot && dep.channelChatId && dep.channelMessageId) {
     bot.editMessageText(
       buildDepositChannelHtml(dep, `✅ <b>CONFIRMED BY ADMIN</b> • +৳${Number(dep.amountBdt).toFixed(2)} Added!`),
@@ -717,7 +821,11 @@ app.get('/api/bootstrap', async (req, res) => {
     const userId = String(req.query.userId || '8799135330').trim();
     const name = String(req.query.name || '').trim();
     const username = String(req.query.username || '').trim();
+    const refParam = String(req.query.ref || '').trim();
     const user = await getOrCreateUser(userId, name, username);
+    if (refParam) {
+      await bindReferralIfEligible(user, refParam);
+    }
     const settings = getSettings();
     const categories = Array.from(memStore.categories.values());
     const premiumProducts = Array.from(memStore.premiumProducts.values());
@@ -747,6 +855,30 @@ app.get('/api/bootstrap', async (req, res) => {
       totalPremiumProducts: premiumProducts.length,
     };
 
+    const invitedUsers = Array.from(memStore.users.values())
+      .filter((u) => String(u.referredBy || '') === userId)
+      .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+      .map((u) => ({
+        userId: u.userId,
+        name: u.name || 'User',
+        totalDepositBdt: roundBdt(u.totalDepositBdt || 0),
+        createdAt: u.createdAt || '',
+      }));
+
+    const commissionLogs = Array.from(memStore.referrals.values())
+      .filter((r) => String(r.referrerId) === userId)
+      .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+      .slice(0, 20);
+
+    const referralData = {
+      botUsername,
+      referredBy: user.referredBy || '',
+      totalInvited: invitedUsers.length,
+      totalEarnedBdt: roundBdt(user.referralEarningsBdt || 0),
+      invitedUsers,
+      commissionLogs,
+    };
+
     res.json({
       success: true,
       user,
@@ -759,6 +891,7 @@ app.get('/api/bootstrap', async (req, res) => {
       depositChannelId: settings.depositChannelId,
       leaderboard,
       botStats,
+      referralData,
       cryptoRates: {
         ...getLiveRates(),
         trustpayEnabled: Boolean(TRUSTPAY_API_KEY),
@@ -1057,6 +1190,9 @@ app.post('/api/trustpay/deposit/verify-gram', async (req, res) => {
     };
     await dbSet('deposits', deposit.id, deposit);
 
+    // Automatic 5% referral bonus on GRAM Auto-Deposit
+    await creditReferralBonusForDeposit(user, amountBdt, deposit.id);
+
     if (bot && /^\d+$/.test(uid)) {
       bot.sendMessage(
         uid,
@@ -1147,6 +1283,9 @@ app.post('/api/trustpay/deposit/verify-usdt', async (req, res) => {
       ts: Date.now(),
     };
     await dbSet('deposits', deposit.id, deposit);
+
+    // Automatic 5% referral bonus on USDT BEP-20 Auto-Deposit
+    await creditReferralBonusForDeposit(user, amountBdt, deposit.id);
 
     if (bot && /^\d+$/.test(uid)) {
       bot.sendMessage(

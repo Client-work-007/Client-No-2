@@ -114,16 +114,21 @@ export default function App() {
   const [depositChannelId, setDepositChannelId] = useState('');
   const [leaderboard, setLeaderboard] = useState([]);
   const [botStats, setBotStats] = useState(null);
+  const [referralData, setReferralData] = useState(null);
   const [cryptoRates, setCryptoRates] = useState({ usdtRateBdt: 125, gramRateBdt: 2.5, trustpayEnabled: false });
 
   const adminHeaders = () => (adminToken ? { Authorization: `Bearer ${adminToken}` } : {});
 
   const loadBootstrap = async () => {
     try {
+      const urlParams = new URLSearchParams(window.location.search || '');
+      const tgStartParam = window?.Telegram?.WebApp?.initDataUnsafe?.start_param || '';
+      const refParam = tgStartParam || urlParams.get('ref') || urlParams.get('startapp') || '';
       const qs = new URLSearchParams({
         userId: tgUser.id,
         name: tgUser.name,
         username: tgUser.username,
+        ...(refParam ? { ref: refParam } : {}),
       }).toString();
       const data = await apiJson(`/api/bootstrap?${qs}`);
       if (data?.success) {
@@ -141,6 +146,7 @@ export default function App() {
         setDepositChannelId(data.depositChannelId || '');
         if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
         if (data.botStats) setBotStats(data.botStats);
+        if (data.referralData) setReferralData(data.referralData);
         if (data.cryptoRates) setCryptoRates(data.cryptoRates);
       }
     } catch (_) {
@@ -165,6 +171,7 @@ export default function App() {
         setDepositChannelId(data.depositChannelId || '');
         if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
         if (data.botStats) setBotStats(data.botStats);
+        if (data.referralData) setReferralData(data.referralData);
         if (data.cryptoRates) setCryptoRates(data.cryptoRates);
       }
     } catch (err) {
@@ -1332,6 +1339,7 @@ export default function App() {
               favorites={favorites}
               leaderboard={leaderboard}
               botStats={botStats}
+              referralData={referralData}
               formatPrice={formatPrice}
               onNavigate={(t) => setActiveTab(t)}
               onSelectFavoriteService={(srv) => {
