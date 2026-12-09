@@ -4,6 +4,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const express = require('express');
 const cors = require('cors');
+const axios = require('axios');
 const { createClient } = require('@supabase/supabase-js');
 const TelegramBot = require('node-telegram-bot-api');
 
@@ -19,6 +20,11 @@ const APP_URL = (!RAW_APP_URL || RAW_APP_URL.includes('YOUR-RENDER-URL'))
 const ADMIN_USERNAME = String(process.env.ADMIN_USERNAME || 'ronukadmin').trim();
 const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || 'Ronuk@2026#Admin').trim();
 const ADMIN_SECRET_PATH = '/rnk-admin-vault-99x';
+const TRUSTPAY_BASE_URL = String(process.env.TRUSTPAY_BASE_URL || 'https://trustpay-bot.com').trim().replace(/\/+$/, '');
+const TRUSTPAY_API_KEY = String(process.env.TRUSTPAY_API_KEY || '').trim();
+const TRUSTPAY_WEBHOOK_SECRET = String(process.env.TRUSTPAY_WEBHOOK_SECRET || '').trim();
+const USDT_RATE_BDT = Number(process.env.USDT_RATE_BDT || 125);
+const GRAM_RATE_BDT = Number(process.env.GRAM_RATE_BDT || 2.5);
 const TOKEN_SIGN_SECRET = crypto
   .createHash('sha256')
   .update(`${BOT_TOKEN || 'ronuk'}:${ADMIN_PASSWORD}:vault_v1`)
@@ -239,6 +245,7 @@ const memStore = {
   premiumProducts: new Map(),
   orders: new Map(),
   deposits: new Map(),
+  withdraws: new Map(),
   settings: new Map(),
 };
 let supabaseReady = false;
@@ -707,6 +714,25 @@ app.get('/api/bootstrap', async (req, res) => {
       .filter((d) => String(d.userId) === userId)
       .sort((a, b) => (b.ts || 0) - (a.ts || 0));
 
+    const leaderboard = Array.from(memStore.users.values())
+      .sort((a, b) => (Number(b.totalSpentBdt) || 0) - (Number(a.totalSpentBdt) || 0))
+      .slice(0, 10)
+      .map((u, idx) => ({
+        rank: idx + 1,
+        userId: u.userId,
+        name: u.name || 'User',
+        totalSpentBdt: roundBdt(u.totalSpentBdt || 0),
+        totalDepositBdt: roundBdt(u.totalDepositBdt || 0),
+      }));
+
+    const totalServicesCount = categories.reduce((acc, c) => acc + (c.services?.length || 0), 0);
+    const botStats = {
+      totalUsers: memStore.users.size,
+      totalOrders: memStore.orders.size,
+      totalServices: totalServicesCount,
+      totalPremiumProducts: premiumProducts.length,
+    };
+
     res.json({
       success: true,
       user,
@@ -717,6 +743,13 @@ app.get('/api/bootstrap', async (req, res) => {
       paymentMethods: settings.paymentMethods,
       orderChannelId: settings.orderChannelId,
       depositChannelId: settings.depositChannelId,
+      leaderboard,
+      botStats,
+      cryptoRates: {
+        usdtRateBdt: USDT_RATE_BDT,
+        gramRateBdt: GRAM_RATE_BDT,
+        trustpayEnabled: Boolean(TRUSTPAY_API_KEY),
+      },
     });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -865,6 +898,348 @@ app.post('/api/deposits', async (req, res) => {
     res.json({ success: true, deposit });
   } catch (e) {
     res.status(500).json({ error: e.message });
+  }
+});
+
+// ==================== TRUSTPAY ZERO-TRUST MERCHANT API v1 ====================
+async function trustpayRequest(method, endpoint, body = null) {
+  if (!TRUSTPAY_API_KEY) {
+    return {
+      ok: false,
+      status: 503,
+      error: 'TrustPay API Key সেট করা হয়নি! Render / .env-এ TRUSTPAY_API_KEY যোগ করুন।',
+    };
+  }
+  const headers = {
+    'X-API-Key': TRUSTPAY_API_KEY,
+    'Content-Type': 'application/json',
+  };
+  if (TRUSTPAY_WEBHOOK_SECRET) {
+    const timestamp = String(Date.now());
+    const payloadStr = body ? JSON.stringify(body) : '{}';
+    const sig = crypto
+      .createHmac('sha256', TRUSTPAY_WEBHOOK_SECRET)
+      .update(`${timestamp}.${payloadStr}`)
+      .digest('hex');
+    headers['X-Timestamp'] = timestamp;
+    headers['X-Signature'] = sig;
+  }
+
+  try {
+    const resp = await axios({
+      method,
+      url: `${TRUSTPAY_BASE_URL}${endpoint}`,
+      headers,
+      data: body || undefined,
+      timeout: 20000,
+      validateStatus: () => true,
+    });
+    const data = resp.data || {};
+    if (resp.status >= 200 && resp.status < 300 && data.success !== false) {
+      return { ok: true, status: resp.status, data };
+    }
+    return {
+      ok: false,
+      status: resp.status,
+      data,
+      error: data.error || data.message || `TrustPay API error (${resp.status})`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      error: err?.message || 'TrustPay API-এর সাথে সংযোগ ব্যর্থ হয়েছে।',
+    };
+  }
+}
+
+function hasClaimedTxHash(txHash) {
+  const target = String(txHash || '').trim().toLowerCase();
+  if (!target) return false;
+  for (const dep of memStore.deposits.values()) {
+    if (String(dep.trxId || '').trim().toLowerCase() === target && dep.status === 'Approved') {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Step A: Init GRAM or USDT (BEP20) Auto-Deposit Address & Unique Code
+app.post('/api/trustpay/deposit/init', async (req, res) => {
+  const uid = String(req.body?.userId || '').trim();
+  const asset = String(req.body?.asset || '').trim().toUpperCase();
+  if (!uid) return res.status(400).json({ error: 'userId is required' });
+  if (asset !== 'GRAM' && asset !== 'USDT') {
+    return res.status(400).json({ error: 'asset must be GRAM or USDT' });
+  }
+  const out = await trustpayRequest('POST', '/api/v1/merchant/deposit/init', {
+    externalUserId: uid,
+    asset,
+  });
+  if (!out.ok) {
+    return res.status(out.status || 400).json({ error: out.error, code: out.data?.code });
+  }
+  return res.json({
+    ...out.data,
+    rateBdt: asset === 'USDT' ? USDT_RATE_BDT : GRAM_RATE_BDT,
+  });
+});
+
+// Step B: Verify GRAM (TON) Auto-Deposit
+app.post('/api/trustpay/deposit/verify-gram', async (req, res) => {
+  try {
+    const uid = String(req.body?.userId || '').trim();
+    const userName = String(req.body?.userName || 'User').trim();
+    const commentCode = String(req.body?.commentCode || '').trim();
+    if (!uid || !commentCode) {
+      return res.status(400).json({ error: 'userId এবং commentCode প্রয়োজন।' });
+    }
+
+    const out = await trustpayRequest('POST', '/api/v1/merchant/deposit/verify-gram', {
+      externalUserId: uid,
+      commentCode,
+    });
+    if (!out.ok) {
+      return res.status(out.status || 400).json({ error: out.error, code: out.data?.code });
+    }
+
+    const d = out.data;
+    if (d.credited !== true) {
+      return res.status(400).json({
+        error: d.message || 'এখনো কোনো GRAM ডিপোজিট পাওয়া যায়নি। সঠিক Comment Code দিয়ে পাঠিয়ে কয়েক সেকেন্ড পর আবার চেষ্টা করুন।',
+        data: d,
+      });
+    }
+
+    const txHash = String(d.txHash || `GRAM-${Date.now()}`).trim();
+    if (hasClaimedTxHash(txHash)) {
+      return res.status(409).json({ error: 'এই ট্রানজেকশনটি আগেই ক্লেইম করা হয়েছে (TX_ALREADY_CLAIMED)।' });
+    }
+
+    const cryptoAmt = Number(d.amount || 0);
+    const amountBdt = roundBdt(cryptoAmt * GRAM_RATE_BDT);
+    const user = await getOrCreateUser(uid, userName);
+    user.balanceBdt = roundBdt((user.balanceBdt || 0) + amountBdt);
+    user.totalDepositBdt = roundBdt((user.totalDepositBdt || 0) + amountBdt);
+    await dbSet('users', uid, user);
+
+    const deposit = {
+      id: `AUTO-${Math.floor(10000 + Math.random() * 89999)}`,
+      userId: uid,
+      userName: user.name || userName,
+      methodId: 'gram_ton',
+      methodName: 'GRAM (TON) Auto',
+      amountBdt,
+      cryptoAmount: cryptoAmt,
+      asset: 'GRAM',
+      trxId: txHash,
+      senderInfo: `${cryptoAmt} GRAM • Code: ${d.usedCode || commentCode}`,
+      status: 'Approved',
+      autoVerified: true,
+      createdAt: formatBdTime(),
+      reviewedAt: formatBdTime(),
+      ts: Date.now(),
+    };
+    await dbSet('deposits', deposit.id, deposit);
+
+    if (bot && /^\d+$/.test(uid)) {
+      bot.sendMessage(
+        uid,
+        `✅ <b>GRAM (TON) অটো-ডিপোজিট সফল হয়েছে!</b>\n\n<blockquote>💎 পরিমাণ: <b>${cryptoAmt} GRAM</b>\n💰 ব্যালেন্স যোগ: <b>৳${amountBdt.toFixed(2)}</b>\n🔑 TX Hash: <code>${escapeHtml(txHash)}</code>\n💳 নতুন ব্যালেন্স: <b>৳${user.balanceBdt.toFixed(2)}</b></blockquote>`,
+        { parse_mode: 'HTML', disable_web_page_preview: true }
+      ).catch(() => {});
+    }
+    const depChId = getSettings().depositChannelId;
+    if (bot && depChId) {
+      bot.sendMessage(
+        depChId,
+        buildDepositChannelHtml(deposit, `⚡ <b>AUTO-VERIFIED VIA TRUSTPAY</b> • +${cryptoAmt} GRAM (+৳${amountBdt.toFixed(2)})`),
+        { parse_mode: 'HTML', disable_web_page_preview: true }
+      ).catch(() => {});
+    }
+
+    return res.json({
+      success: true,
+      credited: true,
+      deposit,
+      user,
+      amount: cryptoAmt,
+      amountBdt,
+      txHash,
+      nextCommentCode: d.nextCommentCode || '',
+      apiBalanceGram: d.apiBalanceGram,
+    });
+  } catch (e) {
+    return res.status(500).json({ error: e.message });
+  }
+});
+
+// Step C: Verify USDT (BEP20) Auto-Deposit
+app.post('/api/trustpay/deposit/verify-usdt', async (req, res) => {
+  try {
+    const uid = String(req.body?.userId || '').trim();
+    const userName = String(req.body?.userName || 'User').trim();
+    const txHash = String(req.body?.txHash || '').trim();
+    if (!uid || !txHash) {
+      return res.status(400).json({ error: 'BEP-20 Transaction Hash (0x...) দিন।' });
+    }
+    if (hasClaimedTxHash(txHash)) {
+      return res.status(409).json({ error: 'এই TX Hash আগেই ক্লেইম করা হয়েছে (TX_ALREADY_CLAIMED)।' });
+    }
+
+    const out = await trustpayRequest('POST', '/api/v1/merchant/deposit/verify-usdt', {
+      externalUserId: uid,
+      txHash,
+    });
+    if (!out.ok) {
+      if (out.status === 409) {
+        return res.status(409).json({ error: 'এই TX Hash আগেই ব্যবহার হয়ে গেছে (409 TX_ALREADY_CLAIMED)।' });
+      }
+      return res.status(out.status || 400).json({ error: out.error, code: out.data?.code });
+    }
+
+    const d = out.data;
+    if (d.credited !== true) {
+      return res.status(400).json({
+        error: d.message || 'USDT BEP-20 ডিপোজিট ভেরিফাই হয়নি। সঠিক TX Hash দিয়ে আবার চেষ্টা করুন।',
+        data: d,
+      });
+    }
+
+    const cryptoAmt = Number(d.amount || 0);
+    const amountBdt = roundBdt(cryptoAmt * USDT_RATE_BDT);
+    const user = await getOrCreateUser(uid, userName);
+    user.balanceBdt = roundBdt((user.balanceBdt || 0) + amountBdt);
+    user.totalDepositBdt = roundBdt((user.totalDepositBdt || 0) + amountBdt);
+    await dbSet('users', uid, user);
+
+    const deposit = {
+      id: `AUTO-${Math.floor(10000 + Math.random() * 89999)}`,
+      userId: uid,
+      userName: user.name || userName,
+      methodId: 'usdt_bep20',
+      methodName: 'USDT (BEP-20) Auto',
+      amountBdt,
+      cryptoAmount: cryptoAmt,
+      asset: 'USDT',
+      trxId: String(d.txHash || txHash),
+      senderInfo: `${cryptoAmt} USDT (BEP20)`,
+      status: 'Approved',
+      autoVerified: true,
+      createdAt: formatBdTime(),
+      reviewedAt: formatBdTime(),
+      ts: Date.now(),
+    };
+    await dbSet('deposits', deposit.id, deposit);
+
+    if (bot && /^\d+$/.test(uid)) {
+      bot.sendMessage(
+        uid,
+        `✅ <b>USDT (BEP-20) অটো-ডিপোজিট সফল হয়েছে!</b>\n\n<blockquote>💵 পরিমাণ: <b>${cryptoAmt} USDT</b>\n💰 ব্যালেন্স যোগ: <b>৳${amountBdt.toFixed(2)}</b>\n🔑 TX Hash: <code>${escapeHtml(deposit.trxId)}</code>\n💳 নতুন ব্যালেন্স: <b>৳${user.balanceBdt.toFixed(2)}</b></blockquote>`,
+        { parse_mode: 'HTML', disable_web_page_preview: true }
+      ).catch(() => {});
+    }
+    const depChId = getSettings().depositChannelId;
+    if (bot && depChId) {
+      bot.sendMessage(
+        depChId,
+        buildDepositChannelHtml(deposit, `⚡ <b>AUTO-VERIFIED VIA TRUSTPAY</b> • +${cryptoAmt} USDT (+৳${amountBdt.toFixed(2)})`),
+        { parse_mode: 'HTML', disable_web_page_preview: true }
+      ).catch(() => {});
+    }
+
+    return res.json({
+      success: true,
+      credited: true,
+      deposit,
+      user,
+      amount: cryptoAmt,
+      amountBdt,
+      txHash: deposit.trxId,
+      nextReferenceCode: d.nextReferenceCode || '',
+      apiBalanceUsdt: d.apiBalanceUsdt,
+    });
+  } catch (e) {
+    return res.status(500).json({ error: e.message });
+  }
+});
+
+// Step 3: Auto-Withdraw (GRAM & USDT BEP20) with unique idempotencyKey & auto-refund on failure
+app.post('/api/trustpay/withdraw', async (req, res) => {
+  try {
+    const uid = String(req.body?.userId || '').trim();
+    const userName = String(req.body?.userName || 'User').trim();
+    const asset = String(req.body?.asset || '').trim().toUpperCase();
+    const amount = Number(req.body?.amount || 0);
+    const toAddress = String(req.body?.toAddress || '').trim();
+    const comment = String(req.body?.comment || `${BRAND_NAME} Withdraw`).trim();
+
+    if (!uid || !toAddress || !Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({ error: 'Valid userId, amount এবং toAddress প্রয়োজন।' });
+    }
+    if (asset !== 'GRAM' && asset !== 'USDT') {
+      return res.status(400).json({ error: 'asset must be GRAM or USDT' });
+    }
+
+    const rate = asset === 'USDT' ? USDT_RATE_BDT : GRAM_RATE_BDT;
+    const costBdt = roundBdt(amount * rate);
+    const user = await getOrCreateUser(uid, userName);
+    if (user.balanceBdt < costBdt) {
+      return res.status(400).json({
+        error: `পর্যাপ্ত ব্যালেন্স নেই! প্রয়োজন ৳${costBdt.toFixed(2)}, আপনার ব্যালেন্স ৳${user.balanceBdt.toFixed(2)}`,
+      });
+    }
+
+    // Deduct before calling TrustPay
+    user.balanceBdt = roundBdt(user.balanceBdt - costBdt);
+    await dbSet('users', uid, user);
+
+    const idempotencyKey = `wd_${uid}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const out = await trustpayRequest('POST', '/api/v1/merchant/withdraw', {
+      externalUserId: uid,
+      asset,
+      amount,
+      toAddress,
+      idempotencyKey,
+      comment,
+    });
+
+    if (!out.ok || out.data?.success !== true) {
+      // Auto-refund user balance on failure
+      user.balanceBdt = roundBdt((user.balanceBdt || 0) + costBdt);
+      await dbSet('users', uid, user);
+      return res.status(out.status || 400).json({
+        error: out.error || 'Withdraw ব্যর্থ হয়েছে — আপনার ব্যালেন্স অটো রিফান্ড করা হয়েছে।',
+        refunded: true,
+        user,
+      });
+    }
+
+    const wd = {
+      id: out.data.withdrawId || idempotencyKey,
+      idempotencyKey,
+      userId: uid,
+      userName: user.name || userName,
+      asset,
+      amount,
+      costBdt,
+      toAddress,
+      status: out.data.status || 'completed',
+      txHash: out.data.txHash || '',
+      explorerUrl: out.data.explorerUrl || '',
+      createdAt: formatBdTime(),
+      ts: Date.now(),
+    };
+    await dbSet('withdraws', wd.id, wd);
+
+    return res.json({
+      success: true,
+      withdraw: wd,
+      user,
+      remainingBalance: out.data.remainingBalance,
+    });
+  } catch (e) {
+    return res.status(500).json({ error: e.message });
   }
 });
 
@@ -1173,6 +1548,40 @@ app.post('/api/admin/settings', async (req, res) => {
   };
   await dbSet('settings', 'main', next);
   res.json({ success: true, settings: next });
+});
+
+// ==================== ADMIN TRUSTPAY BALANCE & HISTORY ====================
+app.get('/api/admin/trustpay/balance', async (_req, res) => {
+  const out = await trustpayRequest('GET', '/api/v1/merchant/balance');
+  if (!out.ok) return res.status(out.status || 400).json({ error: out.error });
+  return res.json(out.data);
+});
+
+app.get('/api/admin/trustpay/transactions', async (_req, res) => {
+  const out = await trustpayRequest('GET', '/api/v1/merchant/transactions');
+  if (!out.ok) return res.status(out.status || 400).json({ error: out.error });
+  return res.json(out.data);
+});
+
+app.post('/api/admin/trustpay/withdraw', async (req, res) => {
+  const asset = String(req.body?.asset || '').trim().toUpperCase();
+  const amount = Number(req.body?.amount || 0);
+  const toAddress = String(req.body?.toAddress || '').trim();
+  const comment = String(req.body?.comment || `${BRAND_NAME} Admin Withdraw`).trim();
+  if ((asset !== 'GRAM' && asset !== 'USDT') || !toAddress || !Number.isFinite(amount) || amount <= 0) {
+    return res.status(400).json({ error: 'Valid asset (GRAM/USDT), amount ও toAddress দিন।' });
+  }
+  const idempotencyKey = `wd_admin_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+  const out = await trustpayRequest('POST', '/api/v1/merchant/withdraw', {
+    externalUserId: 'admin',
+    asset,
+    amount,
+    toAddress,
+    idempotencyKey,
+    comment,
+  });
+  if (!out.ok) return res.status(out.status || 400).json({ error: out.error });
+  return res.json(out.data);
 });
 
 // ==================== SERVE BUILT REACT FRONTEND ====================

@@ -112,6 +112,9 @@ export default function App() {
   const [totalSpentBdt, setTotalSpentBdt] = useState(0);
   const [orderChannelId, setOrderChannelId] = useState('');
   const [depositChannelId, setDepositChannelId] = useState('');
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [botStats, setBotStats] = useState(null);
+  const [cryptoRates, setCryptoRates] = useState({ usdtRateBdt: 125, gramRateBdt: 2.5, trustpayEnabled: false });
 
   const adminHeaders = () => (adminToken ? { Authorization: `Bearer ${adminToken}` } : {});
 
@@ -136,6 +139,9 @@ export default function App() {
         }
         setOrderChannelId(data.orderChannelId || '');
         setDepositChannelId(data.depositChannelId || '');
+        if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
+        if (data.botStats) setBotStats(data.botStats);
+        if (data.cryptoRates) setCryptoRates(data.cryptoRates);
       }
     } catch (_) {
       // Offline preview fallback keeps starter UI working
@@ -157,6 +163,9 @@ export default function App() {
         if (Array.isArray(data.paymentMethods)) setPaymentMethods(data.paymentMethods);
         setOrderChannelId(data.orderChannelId || '');
         setDepositChannelId(data.depositChannelId || '');
+        if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
+        if (data.botStats) setBotStats(data.botStats);
+        if (data.cryptoRates) setCryptoRates(data.cryptoRates);
       }
     } catch (err) {
       if (String(err?.message || '').includes('401') || String(err?.message || '').includes('Unauthorized')) {
@@ -1274,23 +1283,45 @@ export default function App() {
 
           {activeTab === 'funds' && (
             <FundsPage
+              tgUser={tgUser}
               balanceBdt={balanceBdt}
               selectedCurrency={selectedCurrency}
               formatPrice={formatPrice}
               paymentMethods={paymentMethods}
               deposits={deposits}
+              cryptoRates={cryptoRates}
               onSubmitDeposit={handleSubmitDeposit}
+              onAutoDepositSuccess={(data) => {
+                if (data?.deposit) setDeposits((prev) => [data.deposit, ...prev]);
+                if (data?.user) {
+                  setBalanceBdt(Number(data.user.balanceBdt || 0));
+                  setTotalDepositBdt(Number(data.user.totalDepositBdt || 0));
+                }
+                showToast('success', `⚡ অটো-ডিপোজিট সফল! +৳${Number(data?.amountBdt || 0).toFixed(2)} যোগ হয়েছে।`);
+              }}
             />
           )}
 
           {activeTab === 'settings' && (
             <SettingsPage
+              tgUser={tgUser}
               balanceBdt={balanceBdt}
               totalDepositBdt={totalDepositBdt}
               totalSpentBdt={totalSpentBdt}
               orders={orders}
+              deposits={deposits}
+              categories={categories}
+              favorites={favorites}
+              leaderboard={leaderboard}
+              botStats={botStats}
               formatPrice={formatPrice}
               onNavigate={(t) => setActiveTab(t)}
+              onSelectFavoriteService={(srv) => {
+                setSelectedPlatform('all');
+                setSelectedCategoryId(srv.categoryId);
+                setSelectedServiceId(srv.id);
+                setActiveTab('home');
+              }}
             />
           )}
         </main>
