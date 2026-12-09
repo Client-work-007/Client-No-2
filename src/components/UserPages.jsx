@@ -348,15 +348,36 @@ export function FundsPage({
 
   const methodIcon = (m) => {
     if (m.id === 'bkash') {
-      return <span className="w-11 h-11 rounded-2xl bg-[#E2136E] text-white font-black text-[12px] flex items-center justify-center shadow-sm">bKash</span>;
+      return (
+        <span className="w-12 h-12 rounded-2xl bg-[#FFF0F6] border border-[#E2136E]/20 flex items-center justify-center shadow-xs shrink-0 p-2">
+          <img src="/payment-logos/bkash.svg" alt="bKash" className="w-full h-full object-contain" />
+        </span>
+      );
     }
     if (m.id === 'nagad') {
-      return <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#F6921E] to-[#E11D48] text-white font-black text-[12px] flex items-center justify-center shadow-sm">Nagad</span>;
+      return (
+        <span className="w-12 h-12 rounded-2xl bg-[#FFF5EC] border border-[#F6921E]/25 flex items-center justify-center shadow-xs shrink-0 p-1.5">
+          <img src="/payment-logos/nagad.svg" alt="Nagad" className="w-full h-full object-contain" />
+        </span>
+      );
     }
     if (m.id === 'usdt_bep20') {
-      return <span className="w-11 h-11 rounded-2xl bg-[#26A17B] text-white font-black text-[12px] flex items-center justify-center shadow-sm">USDT</span>;
+      return (
+        <span className="relative w-12 h-12 rounded-2xl bg-[#ECFDF5] border border-[#26A17B]/25 flex items-center justify-center shadow-xs shrink-0 p-2">
+          <img src="/payment-logos/usdt.svg" alt="USDT BEP-20" className="w-full h-full object-contain" />
+          <img
+            src="/payment-logos/bnb.svg"
+            alt="BEP-20"
+            className="w-[18px] h-[18px] rounded-full ring-2 ring-white absolute -bottom-1 -right-1 shadow-xs"
+          />
+        </span>
+      );
     }
-    return <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#0098EA] to-[#4F46E5] text-white font-black text-[11px] flex items-center justify-center shadow-sm">GRAM</span>;
+    return (
+      <span className="w-12 h-12 rounded-2xl bg-[#F0F9FF] border border-[#0098EA]/25 flex items-center justify-center shadow-xs shrink-0 p-1.5">
+        <img src="/payment-logos/gram.svg" alt="GRAM (TON)" className="w-full h-full object-contain" />
+      </span>
+    );
   };
 
   return (
@@ -526,14 +547,17 @@ export function FundsPage({
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-[390px] rounded-[26px] bg-white p-5 shadow-2xl border border-indigo-100 space-y-3.5"
           >
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-[15px] font-black text-slate-900">
-                  Add Funds via {activeMethod.name}
-                </h3>
-                <p className="text-[11px] font-semibold text-slate-500">
-                  {activeMethod.rateNote} • Min ৳{activeMethod.minBdt}
-                </p>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                {methodIcon(activeMethod)}
+                <div className="min-w-0">
+                  <h3 className="text-[15px] font-black text-slate-900 truncate">
+                    Add Funds via {activeMethod.name}
+                  </h3>
+                  <p className="text-[11px] font-semibold text-slate-500">
+                    {activeMethod.rateNote} • Min ৳{activeMethod.minBdt}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"

@@ -15,7 +15,6 @@ import {
   Home,
   Wallet,
   Settings,
-  Bot,
   Zap,
   X,
   Sparkles,
@@ -189,7 +188,6 @@ export default function App() {
   const [quantity, setQuantity] = useState('');
   const [toast, setToast] = useState(null);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [showBotModal, setShowBotModal] = useState(false);
 
   const currencyMenuRef = useRef(null);
 
@@ -1215,61 +1213,6 @@ export default function App() {
             />
           )}
         </main>
-
-        {/* ==================== FLOATING BOT SUPPORT FAB ==================== */}
-        <button
-          type="button"
-          onClick={() => setShowBotModal(true)}
-          aria-label="Live Support"
-          className="fixed bottom-[94px] right-[max(16px,calc(50%-199px))] z-40 w-[52px] h-[52px] rounded-full text-white flex items-center justify-center active:scale-92 transition cursor-pointer fab-pulse border-2 border-white/80"
-          style={{
-            background: 'linear-gradient(135deg, #0891B2 0%, #4F46E5 100%)',
-            boxShadow: '0 10px 22px -6px rgba(79,70,229,0.65)',
-          }}
-        >
-          <Bot size={25} strokeWidth={2.2} />
-        </button>
-
-        {showBotModal && (
-          <div
-            onClick={() => setShowBotModal(false)}
-            className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-xs flex items-center justify-center p-4"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[340px] rounded-[24px] bg-white p-5 shadow-2xl border border-indigo-100 space-y-3"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
-                    <Bot size={20} />
-                  </span>
-                  <div>
-                    <h4 className="text-[13.5px] font-black text-slate-900">{BRAND_NAME} Support</h4>
-                    <p className="text-[10.5px] font-bold text-emerald-600">Online · 24/7 Active</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowBotModal(false)}
-                  className="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer"
-                >
-                  <X size={15} />
-                </button>
-              </div>
-              <p className="text-[12px] font-semibold text-slate-600 leading-relaxed">
-                যেকোনো অর্ডার, ডিপোজিট অ্যাপ্রুভাল বা সার্ভিস সংক্রান্ত সাহায্যের জন্য আমাদের সাপোর্ট টিম ২৪/৭ অ্যাক্টিভ আছে!
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowBotModal(false)}
-                className="w-full h-10 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-[12px] font-black cursor-pointer"
-              >
-                Got It
-              </button>
-            </div>
-          </div>
-        )}
 
         {/* ==================== GLOSSY 3D INDIGO-CYAN FLOATING BOTTOM NAV (SOFT SLIDING PILL) ==================== */}
         <nav className="fixed bottom-2.5 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-18px)] max-w-[412px]">
