@@ -22,6 +22,7 @@ import {
   Megaphone,
   Image as ImageIcon,
   AlertTriangle,
+  GripVertical,
 } from 'lucide-react';
 import { BRAND_NAME, PLATFORMS, PREMIUM_PLATFORMS } from '../data/smmData';
 import { PlatformBadgeIcon } from './PlatformIcons';
@@ -39,6 +40,7 @@ export default function AdminPanel({
   premiumProducts = [],
   onSavePremiumProductApi,
   onDeletePremiumProductApi,
+  onReorderPremiumProductsApi,
   orders,
   onUpdateOrderStatus,
   onDeliverOrderCredentials,
@@ -69,6 +71,80 @@ export default function AdminPanel({
   const [customPlatModal, setCustomPlatModal] = useState(null); // null | { name, logoUrl }
   const [adminToast, setAdminToast] = useState(null);
   const [savingItem, setSavingItem] = useState(false);
+
+  // Mobile Touch + Mouse Drag-and-Drop state for Premium Products
+  const [orderedPremList, setOrderedPremList] = useState(premiumProducts);
+  const [draggingPremId, setDraggingPremId] = useState(null);
+  const premCardRefs = React.useRef({});
+  const orderedPremRef = React.useRef(premiumProducts);
+  const draggingPremRef = React.useRef(null);
+
+  React.useEffect(() => {
+    if (!draggingPremRef.current) {
+      setOrderedPremList(premiumProducts);
+      orderedPremRef.current = premiumProducts;
+    }
+  }, [premiumProducts]);
+
+  const startPremiumDrag = (prodId, e) => {
+    if (e?.cancelable) e.preventDefault();
+    draggingPremRef.current = prodId;
+    setDraggingPremId(prodId);
+    try { navigator.vibrate?.(20); } catch (_) {}
+
+    const onMove = (ev) => {
+      const clientY = ev.touches ? ev.touches[0]?.clientY : ev.clientY;
+      if (typeof clientY !== 'number') return;
+
+      // Auto-scroll smoothly when dragging near top or bottom of viewport
+      if (clientY < 110) window.scrollBy(0, -10);
+      else if (clientY > window.innerHeight - 110) window.scrollBy(0, 10);
+
+      const list = orderedPremRef.current;
+      const curIdx = list.findIndex((p) => p.id === draggingPremRef.current);
+      if (curIdx === -1) return;
+
+      for (let i = 0; i < list.length; i++) {
+        if (i === curIdx) continue;
+        const el = premCardRefs.current[list[i].id];
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        const midY = rect.top + rect.height / 2;
+        if ((i < curIdx && clientY < midY) || (i > curIdx && clientY > midY)) {
+          const next = [...list];
+          const [moved] = next.splice(curIdx, 1);
+          next.splice(i, 0, moved);
+          orderedPremRef.current = next;
+          setOrderedPremList(next);
+          break;
+        }
+      }
+    };
+
+    const onEnd = async () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onEnd);
+      window.removeEventListener('pointercancel', onEnd);
+      window.removeEventListener('touchmove', onMove);
+      window.removeEventListener('touchend', onEnd);
+      draggingPremRef.current = null;
+      setDraggingPremId(null);
+
+      const finalIds = orderedPremRef.current.map((p) => p.id);
+      try {
+        await onReorderPremiumProductsApi?.(finalIds);
+        showAdminToast('success', '✅ প্রিমিয়াম সিরিয়াল অটো সেভ হয়েছে!');
+      } catch (err) {
+        showAdminToast('error', `❌ ${err?.message || 'সিরিয়াল সেভ ব্যর্থ হয়েছে!'}`);
+      }
+    };
+
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onEnd);
+    window.addEventListener('pointercancel', onEnd);
+    window.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('touchend', onEnd);
+  };
 
   const showAdminToast = (type, text) => {
     setAdminToast({ type, text });
@@ -981,13 +1057,34 @@ export default function AdminPanel({
                 </button>
               </div>
 
-              {premiumProducts.map((prod) => (
+              <p className="text-[11px] font-bold text-indigo-600 bg-indigo-50/80 border border-indigo-100 rounded-xl px-3 py-2">
+                ↕️ যেকোনো কার্ডের বাম পাশের <b>⋮⋮</b> হ্যান্ডেলে চেপে ধরে উপরে বা নিচে টেনে ছেড়ে দিলেই সিরিয়াল অটো সেভ হবে!
+              </p>
+
+              {orderedPremList.map((prod, idx) => {
+                const isDragging = draggingPremId === prod.id;
+                return (
                 <div
                   key={prod.id}
-                  className="rounded-[20px] bg-white border border-indigo-100 p-3.5 shadow-xs space-y-2.5"
+                  ref={(el) => { premCardRefs.current[prod.id] = el; }}
+                  className={`rounded-[20px] bg-white border p-3.5 space-y-2.5 transition-all duration-150 select-none ${
+                    isDragging
+                      ? 'border-indigo-500 ring-2 ring-indigo-500/35 shadow-2xl scale-[1.02] relative z-20 bg-indigo-50/40'
+                      : 'border-indigo-100 shadow-xs'
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <button
+                        type="button"
+                        aria-label="Drag to reorder"
+                        onPointerDown={(e) => startPremiumDrag(prod.id, e)}
+                        onTouchStart={(e) => startPremiumDrag(prod.id, e)}
+                        className="w-8 h-10 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-indigo-100 text-indigo-500 flex flex-col items-center justify-center shrink-0 touch-none cursor-grab active:cursor-grabbing"
+                      >
+                        <GripVertical size={16} />
+                        <span className="text-[8px] font-black leading-none text-slate-400">#{idx + 1}</span>
+                      </button>
                       <div className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center shrink-0">
                         <PlatformBadgeIcon platform={prod.platform} size={26} />
                       </div>
@@ -1042,7 +1139,8 @@ export default function AdminPanel({
                     ))}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
 

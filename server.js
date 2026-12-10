@@ -924,7 +924,9 @@ app.get('/api/bootstrap', async (req, res) => {
     const settings = getSettings();
     const categories = Array.from(memStore.categories.values());
     const customPlatforms = Array.from(memStore.customPlatforms.values()).sort((a, b) => (a.ts || 0) - (b.ts || 0));
-    const premiumProducts = Array.from(memStore.premiumProducts.values());
+    const premiumProducts = Array.from(memStore.premiumProducts.values()).sort(
+      (a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999)
+    );
     const userOrders = Array.from(memStore.orders.values())
       .filter((o) => String(o.userId) === userId)
       .sort((a, b) => (b.ts || 0) - (a.ts || 0));
@@ -1541,7 +1543,9 @@ app.get('/api/admin/overview', (req, res) => {
   const settings = getSettings();
   const categories = Array.from(memStore.categories.values());
   const customPlatforms = Array.from(memStore.customPlatforms.values()).sort((a, b) => (a.ts || 0) - (b.ts || 0));
-  const premiumProducts = Array.from(memStore.premiumProducts.values());
+  const premiumProducts = Array.from(memStore.premiumProducts.values()).sort(
+    (a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999)
+  );
   const orders = Array.from(memStore.orders.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
   const deposits = Array.from(memStore.deposits.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
   res.json({
@@ -1637,6 +1641,23 @@ app.put('/api/admin/premium-products/:id', async (req, res) => {
   };
   await dbSet('premiumProducts', updated.id, updated);
   res.json({ success: true, product: updated });
+});
+
+app.post('/api/admin/premium-products/reorder', async (req, res) => {
+  const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds.map(String) : [];
+  if (orderedIds.length === 0) return res.status(400).json({ error: 'orderedIds array required' });
+  let idx = 0;
+  for (const id of orderedIds) {
+    const prod = memStore.premiumProducts.get(id);
+    if (prod) {
+      await dbSet('premiumProducts', id, { ...prod, sortOrder: idx });
+      idx += 1;
+    }
+  }
+  const sorted = Array.from(memStore.premiumProducts.values()).sort(
+    (a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999)
+  );
+  res.json({ success: true, premiumProducts: sorted });
 });
 
 app.delete('/api/admin/premium-products/:id', async (req, res) => {

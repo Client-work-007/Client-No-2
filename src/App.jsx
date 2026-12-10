@@ -532,6 +532,17 @@ export default function App() {
     await loadAdminOverview();
   };
 
+  const handleReorderPremiumProductsApi = async (orderedIds) => {
+    const res = await apiJson('/api/admin/premium-products/reorder', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify({ orderedIds }),
+    });
+    if (Array.isArray(res?.premiumProducts)) {
+      setPremiumProducts(res.premiumProducts);
+    }
+  };
+
   const handleDeliverOrderCredentials = async (orderId, payload) => {
     await apiJson(`/api/admin/orders/${encodeURIComponent(orderId)}/deliver`, {
       method: 'POST',
@@ -687,6 +698,7 @@ export default function App() {
         premiumProducts={premiumProducts}
         onSavePremiumProductApi={handleSavePremiumProductApi}
         onDeletePremiumProductApi={handleDeletePremiumProductApi}
+        onReorderPremiumProductsApi={handleReorderPremiumProductsApi}
         orders={adminOrders}
         onUpdateOrderStatus={handleUpdateOrderStatus}
         onDeliverOrderCredentials={handleDeliverOrderCredentials}
