@@ -18,9 +18,12 @@ import {
   Crown,
   KeyRound,
   Lock,
+  Users,
+  Megaphone,
 } from 'lucide-react';
 import { BRAND_NAME, PLATFORMS, PREMIUM_PLATFORMS } from '../data/smmData';
 import { PlatformBadgeIcon } from './PlatformIcons';
+import { AdminUsersView, AdminBroadcastView } from './AdminExtras';
 
 export default function AdminPanel({
   categories,
@@ -45,6 +48,9 @@ export default function AdminPanel({
   orderChannelId,
   depositChannelId,
   onSaveChannels,
+  totalUsers = 0,
+  adminHeaders,
+  onReloadOverview,
   onExitAdmin,
 }) {
   const [adminTab, setAdminTab] = useState('overview');
@@ -60,6 +66,14 @@ export default function AdminPanel({
   const [orderChDraft, setOrderChDraft] = useState(orderChannelId || '');
   const [depositChDraft, setDepositChDraft] = useState(depositChannelId || '');
   const [channelSaved, setChannelSaved] = useState(false);
+
+  React.useEffect(() => {
+    if (orderChannelId) setOrderChDraft(orderChannelId);
+  }, [orderChannelId]);
+
+  React.useEffect(() => {
+    if (depositChannelId) setDepositChDraft(depositChannelId);
+  }, [depositChannelId]);
 
   // Category Form Modal State
   const [catModal, setCatModal] = useState(null); // null | { mode: 'add'|'edit', data }
@@ -196,6 +210,34 @@ export default function AdminPanel({
           {/* 1. OVERVIEW TAB */}
           {adminTab === 'overview' && (
             <>
+              {/* Clickable Total Users & Broadcast Action Cards */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('users')}
+                  className="rounded-[20px] p-4 bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-800 text-white shadow-md text-left active:scale-95 transition cursor-pointer border border-indigo-400/30"
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10.5px] font-bold text-cyan-200">মোট ইউজার</p>
+                    <Users size={16} className="text-cyan-300" />
+                  </div>
+                  <p className="text-[22px] font-black mt-1 tabular-nums">{totalUsers} জন</p>
+                  <p className="text-[9.5px] font-bold text-indigo-200 mt-0.5">Tap to manage →</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('broadcast')}
+                  className="rounded-[20px] p-4 bg-gradient-to-br from-rose-600 via-pink-600 to-indigo-600 text-white shadow-md text-left active:scale-95 transition cursor-pointer"
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10.5px] font-bold text-rose-100">ব্রডকাস্ট</p>
+                    <Megaphone size={16} className="text-amber-200" />
+                  </div>
+                  <p className="text-[17px] font-black mt-1.5">Send Notice</p>
+                  <p className="text-[9.5px] font-bold text-rose-100/90 mt-0.5">Photo + Fast BG →</p>
+                </button>
+              </div>
+
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="rounded-[20px] p-4 bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md">
                   <p className="text-[10.5px] font-bold text-indigo-100">মোট অর্ডার আয়</p>
@@ -289,7 +331,8 @@ export default function AdminPanel({
                 </div>
                 <div className="space-y-2.5">
                   {paymentMethods.map((m) => {
-                    const isEditing = editingWalletId === m.id;
+                    const isLockedCrypto = m.id === 'usdt_bep20' || m.id === 'gram_ton';
+                    const isEditing = !isLockedCrypto && editingWalletId === m.id;
                     return (
                       <div
                         key={m.id}
@@ -297,7 +340,11 @@ export default function AdminPanel({
                       >
                         <div className="flex items-center justify-between">
                           <span className="text-[12px] font-black text-slate-900">{m.name}</span>
-                          {!isEditing ? (
+                          {isLockedCrypto ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9.5px] font-black">
+                              <Lock size={10} /> TrustPay Auto
+                            </span>
+                          ) : !isEditing ? (
                             <button
                               type="button"
                               onClick={() => {
@@ -348,6 +395,23 @@ export default function AdminPanel({
                 </div>
               </section>
             </>
+          )}
+
+          {/* USERS MANAGEMENT SUB-VIEW */}
+          {adminTab === 'users' && (
+            <AdminUsersView
+              adminHeaders={adminHeaders}
+              onBack={() => setAdminTab('overview')}
+              onUsersChanged={onReloadOverview}
+            />
+          )}
+
+          {/* FAST BACKGROUND BROADCAST SUB-VIEW */}
+          {adminTab === 'broadcast' && (
+            <AdminBroadcastView
+              adminHeaders={adminHeaders}
+              onBack={() => setAdminTab('overview')}
+            />
           )}
 
           {/* 2. SERVICES & CATEGORIES CRUD TAB */}

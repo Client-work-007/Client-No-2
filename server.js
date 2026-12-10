@@ -247,6 +247,7 @@ const memStore = {
   deposits: new Map(),
   withdraws: new Map(),
   referrals: new Map(),
+  broadcasts: new Map(),
   settings: new Map(),
 };
 let supabaseReady = false;
@@ -344,7 +345,7 @@ function getLiveRates() {
   };
 }
 
-async function getOrCreateUser(userId, name = '', username = '') {
+async function getOrCreateUser(userId, name = '', username = '', photoUrl = '') {
   const uid = String(userId || 'guest').trim();
   let u = memStore.users.get(uid);
   if (!u) {
@@ -352,18 +353,32 @@ async function getOrCreateUser(userId, name = '', username = '') {
       userId: uid,
       name: name || 'User',
       username: username || '',
+      photoUrl: String(photoUrl || '').trim(),
       balanceBdt: 0,
       totalDepositBdt: 0,
       totalSpentBdt: 0,
       referredBy: '',
       referralEarningsBdt: 0,
+      banned: false,
       createdAt: formatBdTime(),
       ts: Date.now(),
     };
     await dbSet('users', uid, u);
-  } else if ((name && u.name !== name) || (username && u.username !== username)) {
-    u = { ...u, name: name || u.name, username: username || u.username };
-    await dbSet('users', uid, u);
+  } else {
+    const nextPhoto = String(photoUrl || '').trim();
+    if (
+      (name && u.name !== name) ||
+      (username && u.username !== username) ||
+      (nextPhoto && u.photoUrl !== nextPhoto)
+    ) {
+      u = {
+        ...u,
+        name: name || u.name,
+        username: username || u.username,
+        photoUrl: nextPhoto || u.photoUrl || '',
+      };
+      await dbSet('users', uid, u);
+    }
   }
   return u;
 }
@@ -812,7 +827,7 @@ async function updateOrderStatusById(orderId, nextStatus) {
 // ==================== EXPRESS API ====================
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '10mb' }));
 
 app.get('/healthz', (req, res) => res.status(200).json({ ok: true, supabaseReady, brand: BRAND_NAME }));
 
@@ -821,8 +836,9 @@ app.get('/api/bootstrap', async (req, res) => {
     const userId = String(req.query.userId || '8799135330').trim();
     const name = String(req.query.name || '').trim();
     const username = String(req.query.username || '').trim();
+    const photoUrl = String(req.query.photoUrl || '').trim();
     const refParam = String(req.query.ref || '').trim();
-    const user = await getOrCreateUser(userId, name, username);
+    const user = await getOrCreateUser(userId, name, username, photoUrl);
     if (refParam) {
       await bindReferralIfEligible(user, refParam);
     }
@@ -921,6 +937,9 @@ app.post('/api/orders', async (req, res) => {
 
     const chargeBdt = roundBdt((qty / 1000) * Number(srv.rateBdt));
     const user = await getOrCreateUser(uid, userName);
+    if (user.banned) {
+      return res.status(403).json({ error: 'আপনার অ্যাকাউন্টটি ব্যান করা হয়েছে। সাপোর্টে যোগাযোগ করুন।' });
+    }
     if (user.balanceBdt < chargeBdt) {
       return res.status(400).json({ error: `পর্যাপ্ত ব্যালেন্স নেই! প্রয়োজন ৳${chargeBdt.toFixed(2)}, আপনার ব্যালেন্স ৳${user.balanceBdt.toFixed(2)}` });
     }
@@ -970,6 +989,9 @@ app.post('/api/premium-orders', async (req, res) => {
 
     const chargeBdt = roundBdt(Number(plan.priceBdt) * qty);
     const user = await getOrCreateUser(uid, userName);
+    if (user.banned) {
+      return res.status(403).json({ error: 'আপনার অ্যাকাউন্টটি ব্যান করা হয়েছে। সাপোর্টে যোগাযোগ করুন।' });
+    }
     if (user.balanceBdt < chargeBdt) {
       return res.status(400).json({
         error: `পর্যাপ্ত ব্যালেন্স নেই! প্রয়োজন ৳${chargeBdt.toFixed(2)}, আপনার ব্যালেন্স ৳${user.balanceBdt.toFixed(2)}`,
@@ -1025,6 +1047,9 @@ app.post('/api/deposits', async (req, res) => {
       return res.status(400).json({ error: 'Transaction ID / Hash is required' });
     }
     const user = await getOrCreateUser(uid, userName);
+    if (user.banned) {
+      return res.status(403).json({ error: 'আপনার অ্যাকাউন্টটি ব্যান করা হয়েছে। ডিপোজিট করা যাবে না।' });
+    }
     const deposit = {
       id: `DEP-${Math.floor(10000 + Math.random() * 89999)}`,
       userId: uid,
@@ -1709,16 +1734,30 @@ app.post('/api/admin/settings', async (req, res) => {
     : (Number(current.gramRateBdt) > 0 ? Number(current.gramRateBdt) : GRAM_RATE_BDT);
 
   const baseMethods = Array.isArray(req.body?.paymentMethods) ? req.body.paymentMethods : current.paymentMethods;
+  const currentMap = new Map((current.paymentMethods || []).map((m) => [m.id, m]));
   const syncedMethods = (baseMethods || []).map((m) => {
-    if (m.id === 'usdt_bep20') return { ...m, rateNote: `1 USDT = ৳${nextUsdt.toFixed(2)}` };
-    if (m.id === 'gram_ton') return { ...m, rateNote: `1 GRAM = ৳${nextGram.toFixed(2)} (Auto)` };
+    if (m.id === 'usdt_bep20') {
+      const lockedAddr = currentMap.get('usdt_bep20')?.address || '0x69B5684C1B02F0a930B3372a832370a2CD682B35';
+      return { ...m, address: lockedAddr, rateNote: `1 USDT = ৳${nextUsdt.toFixed(2)}` };
+    }
+    if (m.id === 'gram_ton') {
+      const lockedAddr = currentMap.get('gram_ton')?.address || 'UQDXy7XLX29M2M6eK9aj2P1QaPw_EkMmy9SYnL0XJui3ltJ5';
+      return { ...m, address: lockedAddr, rateNote: `1 GRAM = ৳${nextGram.toFixed(2)} (Auto)` };
+    }
     return m;
   });
 
+  const nextOrderCh = req.body?.orderChannelId !== undefined && String(req.body.orderChannelId).trim() !== ''
+    ? String(req.body.orderChannelId).trim()
+    : current.orderChannelId;
+  const nextDepositCh = req.body?.depositChannelId !== undefined && String(req.body.depositChannelId).trim() !== ''
+    ? String(req.body.depositChannelId).trim()
+    : current.depositChannelId;
+
   const next = {
     paymentMethods: syncedMethods,
-    orderChannelId: req.body?.orderChannelId !== undefined ? String(req.body.orderChannelId).trim() : current.orderChannelId,
-    depositChannelId: req.body?.depositChannelId !== undefined ? String(req.body.depositChannelId).trim() : current.depositChannelId,
+    orderChannelId: nextOrderCh,
+    depositChannelId: nextDepositCh,
     usdtRateBdt: nextUsdt,
     gramRateBdt: nextGram,
   };
@@ -1758,6 +1797,277 @@ app.post('/api/admin/trustpay/withdraw', async (req, res) => {
   });
   if (!out.ok) return res.status(out.status || 400).json({ error: out.error });
   return res.json(out.data);
+});
+
+// ==================== ADMIN USER MANAGEMENT (FAST PAGINATED + AVATAR + BALANCE + BAN) ====================
+const avatarUrlCache = new Map();
+
+app.get('/api/user-avatar/:id', async (req, res) => {
+  const uid = String(req.params.id || '').trim();
+  const u = memStore.users.get(uid);
+  if (u?.photoUrl) return res.redirect(u.photoUrl);
+
+  const cached = avatarUrlCache.get(uid);
+  if (cached && cached.exp > Date.now()) {
+    if (!cached.url) return res.status(404).end();
+    return res.redirect(cached.url);
+  }
+
+  if (!bot || !/^\d+$/.test(uid)) return res.status(404).end();
+  try {
+    const photos = await bot.getUserProfilePhotos(Number(uid), { limit: 1 });
+    const sizes = photos?.photos?.[0];
+    const fileId = sizes?.[0]?.file_id;
+    if (!fileId) {
+      avatarUrlCache.set(uid, { url: '', exp: Date.now() + 30 * 60 * 1000 });
+      return res.status(404).end();
+    }
+    const file = await bot.getFile(fileId);
+    const fileUrl = `https://api.telegram.org/file/bot${BOT_TOKEN}/${file.file_path}`;
+    const imgResp = await axios.get(fileUrl, { responseType: 'arraybuffer', timeout: 10000 });
+    res.set('Cache-Control', 'public, max-age=1800');
+    res.set('Content-Type', imgResp.headers['content-type'] || 'image/jpeg');
+    return res.send(Buffer.from(imgResp.data));
+  } catch (_) {
+    avatarUrlCache.set(uid, { url: '', exp: Date.now() + 15 * 60 * 1000 });
+    return res.status(404).end();
+  }
+});
+
+app.get('/api/admin/users', (req, res) => {
+  const filter = String(req.query.filter || 'all').toLowerCase();
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(50, Math.max(5, parseInt(req.query.limit, 10) || 25));
+
+  const allUsers = Array.from(memStore.users.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  const counts = {
+    all: allUsers.length,
+    active: allUsers.filter((u) => !u.banned && Number(u.totalDepositBdt || 0) >= 1).length,
+    inactive: allUsers.filter((u) => !u.banned && Number(u.totalDepositBdt || 0) < 1).length,
+    banned: allUsers.filter((u) => Boolean(u.banned)).length,
+  };
+
+  const filtered = allUsers.filter((u) => {
+    if (filter === 'active' && (u.banned || Number(u.totalDepositBdt || 0) < 1)) return false;
+    if (filter === 'inactive' && (u.banned || Number(u.totalDepositBdt || 0) >= 1)) return false;
+    if (filter === 'banned' && !u.banned) return false;
+    if (!q) return true;
+    return (
+      String(u.name || '').toLowerCase().includes(q) ||
+      String(u.username || '').toLowerCase().includes(q) ||
+      String(u.userId || '').toLowerCase().includes(q)
+    );
+  });
+
+  const start = (page - 1) * limit;
+  const slice = filtered.slice(start, start + limit).map((u) => ({
+    userId: u.userId,
+    name: u.name || 'User',
+    username: u.username || '',
+    photoUrl: u.photoUrl || '',
+    balanceBdt: roundBdt(u.balanceBdt || 0),
+    totalDepositBdt: roundBdt(u.totalDepositBdt || 0),
+    totalSpentBdt: roundBdt(u.totalSpentBdt || 0),
+    banned: Boolean(u.banned),
+    createdAt: u.createdAt || '',
+  }));
+
+  res.json({
+    success: true,
+    counts,
+    total: filtered.length,
+    page,
+    limit,
+    hasMore: start + limit < filtered.length,
+    users: slice,
+  });
+});
+
+app.post('/api/admin/users/:id/balance', async (req, res) => {
+  const uid = String(req.params.id || '').trim();
+  const u = memStore.users.get(uid);
+  if (!u) return res.status(404).json({ error: 'User not found' });
+
+  const action = String(req.body?.action || '').toLowerCase();
+  const amount = roundBdt(req.body?.amountBdt);
+  const note = String(req.body?.note || '').trim();
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return res.status(400).json({ error: 'সঠিক টাকার পরিমাণ দিন।' });
+  }
+  if (action !== 'add' && action !== 'minus') {
+    return res.status(400).json({ error: 'Invalid action (use add or minus)' });
+  }
+
+  if (action === 'add') {
+    u.balanceBdt = roundBdt((u.balanceBdt || 0) + amount);
+  } else {
+    u.balanceBdt = roundBdt(Math.max(0, (u.balanceBdt || 0) - amount));
+  }
+  await dbSet('users', u.userId, u);
+
+  if (bot && /^\d+$/.test(u.userId)) {
+    const msg = action === 'add'
+      ? `💰 <b>অ্যাডমিন আপনার ব্যালেন্সে টাকা যোগ করেছেন!</b>\n\n<blockquote>➕ যোগ হয়েছে: <b>৳${amount.toFixed(2)}</b>\n💳 নতুন ব্যালেন্স: <b>৳${u.balanceBdt.toFixed(2)}</b>${note ? `\n📝 নোট: ${escapeHtml(note)}` : ''}</blockquote>`
+      : `⚠️ <b>অ্যাডমিন আপনার ব্যালেন্স থেকে টাকা কেটে নিয়েছেন!</b>\n\n<blockquote>➖ কাটা হয়েছে: <b>৳${amount.toFixed(2)}</b>\n💳 নতুন ব্যালেন্স: <b>৳${u.balanceBdt.toFixed(2)}</b>${note ? `\n📝 নোট: ${escapeHtml(note)}` : ''}</blockquote>`;
+    bot.sendMessage(u.userId, msg, { parse_mode: 'HTML', disable_web_page_preview: true }).catch(() => {});
+  }
+
+  res.json({ success: true, user: u });
+});
+
+app.post('/api/admin/users/:id/ban', async (req, res) => {
+  const uid = String(req.params.id || '').trim();
+  const u = memStore.users.get(uid);
+  if (!u) return res.status(404).json({ error: 'User not found' });
+
+  const nextBanned = Boolean(req.body?.banned);
+  u.banned = nextBanned;
+  await dbSet('users', u.userId, u);
+
+  if (bot && /^\d+$/.test(u.userId)) {
+    const msg = nextBanned
+      ? `🚫 <b>আপনার অ্যাকাউন্টটি ব্যান (Suspended) করা হয়েছে!</b>\n\nবিস্তারিত জানতে অ্যাডমিন/সাপোর্টে যোগাযোগ করুন।`
+      : `✅ <b>আপনার অ্যাকাউন্টটি আনব্যান (Unbanned) করা হয়েছে!</b>\n\nএখন থেকে আবার নিয়মিত সার্ভিস ব্যবহার করতে পারবেন। ⚡`;
+    bot.sendMessage(u.userId, msg, { parse_mode: 'HTML', disable_web_page_preview: true }).catch(() => {});
+  }
+
+  res.json({ success: true, user: u });
+});
+
+// ==================== FAST SERVER-SIDE BACKGROUND BROADCAST ENGINE ====================
+async function runBackgroundBroadcast(job, photoBuffer, photoUrl) {
+  const BATCH_SIZE = 20;
+  const targets = job.targetIds || [];
+  const htmlCaption = [
+    job.title ? `<b>📢 ${escapeHtml(job.title)}</b>` : '',
+    job.title && job.body ? '' : null,
+    job.body ? escapeHtml(job.body) : '',
+  ].filter((x) => x !== null && x !== undefined).join('\n').trim();
+
+  const sendOne = async (chatId) => {
+    try {
+      if (photoBuffer) {
+        await bot.sendPhoto(chatId, photoBuffer, { caption: htmlCaption, parse_mode: 'HTML' });
+      } else if (photoUrl) {
+        await bot.sendPhoto(chatId, photoUrl, { caption: htmlCaption, parse_mode: 'HTML' });
+      } else {
+        await bot.sendMessage(chatId, htmlCaption, { parse_mode: 'HTML', disable_web_page_preview: true });
+      }
+      return true;
+    } catch (err) {
+      const retryAfter = err?.response?.body?.parameters?.retry_after;
+      if (retryAfter && retryAfter <= 15) {
+        await new Promise((r) => setTimeout(r, (retryAfter + 0.5) * 1000));
+        try {
+          if (photoBuffer) {
+            await bot.sendPhoto(chatId, photoBuffer, { caption: htmlCaption, parse_mode: 'HTML' });
+          } else if (photoUrl) {
+            await bot.sendPhoto(chatId, photoUrl, { caption: htmlCaption, parse_mode: 'HTML' });
+          } else {
+            await bot.sendMessage(chatId, htmlCaption, { parse_mode: 'HTML', disable_web_page_preview: true });
+          }
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+      return false;
+    }
+  };
+
+  try {
+    for (let i = 0; i < targets.length; i += BATCH_SIZE) {
+      const batch = targets.slice(i, i + BATCH_SIZE);
+      const t0 = Date.now();
+      const results = await Promise.all(batch.map((uid) => sendOne(uid)));
+      for (const ok of results) {
+        if (ok) job.sent += 1;
+        else job.failed += 1;
+      }
+      memStore.broadcasts.set(job.id, { ...job, targetIds: undefined });
+      const elapsed = Date.now() - t0;
+      if (i + BATCH_SIZE < targets.length && elapsed < 950) {
+        await new Promise((r) => setTimeout(r, 950 - elapsed));
+      }
+    }
+    job.status = 'completed';
+    job.completedAt = formatBdTime();
+  } catch (e) {
+    job.status = 'failed';
+    job.error = e.message;
+  }
+
+  const finalRecord = { ...job, targetIds: undefined };
+  await dbSet('broadcasts', job.id, finalRecord);
+}
+
+app.get('/api/admin/broadcasts', (_req, res) => {
+  const list = Array.from(memStore.broadcasts.values())
+    .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+    .slice(0, 15);
+  res.json({ success: true, broadcasts: list });
+});
+
+app.post('/api/admin/broadcast', async (req, res) => {
+  if (!bot) return res.status(503).json({ error: 'Telegram Bot চালু নেই (BOT_TOKEN চেক করুন)।' });
+  const title = String(req.body?.title || '').trim();
+  const body = String(req.body?.body || '').trim();
+  const imageBase64 = String(req.body?.imageBase64 || '').trim();
+  const imageUrl = String(req.body?.imageUrl || '').trim();
+  const audience = String(req.body?.audience || 'all').toLowerCase();
+
+  if (!title && !body) {
+    return res.status(400).json({ error: 'Title অথবা Message লিখুন।' });
+  }
+
+  let photoBuffer = null;
+  if (imageBase64) {
+    const match = imageBase64.match(/^data:image\/[a-zA-Z0-9.+-]+;base64,(.+)$/);
+    if (match?.[1]) {
+      photoBuffer = Buffer.from(match[1], 'base64');
+    }
+  }
+
+  const targetIds = Array.from(memStore.users.values())
+    .filter((u) => /^\d+$/.test(String(u.userId || '')))
+    .filter((u) => {
+      if (audience === 'active') return !u.banned && Number(u.totalDepositBdt || 0) >= 1;
+      if (audience === 'inactive') return !u.banned && Number(u.totalDepositBdt || 0) < 1;
+      return !u.banned;
+    })
+    .map((u) => String(u.userId));
+
+  const job = {
+    id: `BC-${Date.now()}`,
+    title,
+    body,
+    hasImage: Boolean(photoBuffer || imageUrl),
+    audience,
+    total: targetIds.length,
+    sent: 0,
+    failed: 0,
+    status: targetIds.length > 0 ? 'running' : 'completed',
+    createdAt: formatBdTime(),
+    completedAt: targetIds.length > 0 ? '' : formatBdTime(),
+    ts: Date.now(),
+    targetIds,
+  };
+
+  await dbSet('broadcasts', job.id, { ...job, targetIds: undefined });
+
+  if (targetIds.length > 0) {
+    setImmediate(() => {
+      runBackgroundBroadcast(job, photoBuffer, imageUrl).catch((e) =>
+        console.warn('[Broadcast background error]:', e.message)
+      );
+    });
+  }
+
+  res.json({
+    success: true,
+    broadcast: { ...job, targetIds: undefined },
+  });
 });
 
 // ==================== SERVE BUILT REACT FRONTEND ====================

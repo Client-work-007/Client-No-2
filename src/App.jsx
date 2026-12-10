@@ -57,6 +57,7 @@ function resolveTelegramUser() {
           id: String(u.id),
           name: [u.first_name, u.last_name].filter(Boolean).join(' ') || 'User',
           username: u.username || '',
+          photoUrl: u.photo_url || '',
         };
       }
     }
@@ -115,6 +116,8 @@ export default function App() {
   const [leaderboard, setLeaderboard] = useState([]);
   const [botStats, setBotStats] = useState(null);
   const [referralData, setReferralData] = useState(null);
+  const [totalUsers, setTotalUsers] = useState(0);
+  const [isBanned, setIsBanned] = useState(false);
   const [cryptoRates, setCryptoRates] = useState({ usdtRateBdt: 125, gramRateBdt: 2.5, trustpayEnabled: false });
 
   const adminHeaders = () => (adminToken ? { Authorization: `Bearer ${adminToken}` } : {});
@@ -128,6 +131,7 @@ export default function App() {
         userId: tgUser.id,
         name: tgUser.name,
         username: tgUser.username,
+        ...(tgUser.photoUrl ? { photoUrl: tgUser.photoUrl } : {}),
         ...(refParam ? { ref: refParam } : {}),
       }).toString();
       const data = await apiJson(`/api/bootstrap?${qs}`);
@@ -141,6 +145,7 @@ export default function App() {
           setBalanceBdt(Number(data.user.balanceBdt || 0));
           setTotalDepositBdt(Number(data.user.totalDepositBdt || 0));
           setTotalSpentBdt(Number(data.user.totalSpentBdt || 0));
+          setIsBanned(Boolean(data.user.banned));
         }
         setOrderChannelId(data.orderChannelId || '');
         setDepositChannelId(data.depositChannelId || '');
@@ -173,6 +178,7 @@ export default function App() {
         if (data.botStats) setBotStats(data.botStats);
         if (data.referralData) setReferralData(data.referralData);
         if (data.cryptoRates) setCryptoRates(data.cryptoRates);
+        if (typeof data.totalUsers === 'number') setTotalUsers(data.totalUsers);
       }
     } catch (err) {
       if (String(err?.message || '').includes('401') || String(err?.message || '').includes('Unauthorized')) {
@@ -664,8 +670,27 @@ export default function App() {
         orderChannelId={orderChannelId}
         depositChannelId={depositChannelId}
         onSaveChannels={handleSaveChannels}
+        totalUsers={totalUsers}
+        adminHeaders={adminHeaders}
+        onReloadOverview={loadAdminOverview}
         onExitAdmin={handleAdminLogout}
       />
+    );
+  }
+
+  if (isBanned) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center p-5 bg-gradient-to-b from-slate-950 via-rose-950/80 to-slate-950 text-white">
+        <div className="w-full max-w-[360px] rounded-[28px] bg-white/10 backdrop-blur-md border border-rose-400/30 p-6 text-center space-y-3 shadow-2xl">
+          <div className="w-16 h-16 mx-auto rounded-full bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-3xl">
+            🚫
+          </div>
+          <h2 className="text-[19px] font-black text-white">অ্যাকাউন্ট ব্যান করা হয়েছে</h2>
+          <p className="text-[12.5px] font-semibold text-rose-100/90 leading-relaxed">
+            আপনার অ্যাকাউন্টটি (UID: {tgUser.id}) অ্যাডমিন দ্বারা স্থগিত (Banned) করা হয়েছে। বিস্তারিত জানতে সাপোর্টে যোগাযোগ করুন।
+          </p>
+        </div>
+      </div>
     );
   }
 

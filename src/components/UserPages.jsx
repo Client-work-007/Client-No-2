@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Search,
   RefreshCw,
@@ -1664,16 +1664,32 @@ export function SettingsPage({
 }) {
   const [subPage, setSubPage] = useState(null);
   const [infoPopup, setInfoPopup] = useState(null);
+  const savedScrollRef = useRef(0);
 
-  useEffect(() => {
-    scrollPageTop();
-  }, [subPage]);
+  const openSubPage = (key) => {
+    savedScrollRef.current = window.scrollY || document.documentElement.scrollTop || 0;
+    setSubPage(key);
+    requestAnimationFrame(() => scrollPageTop());
+  };
+
+  const closeSubPage = () => {
+    setSubPage(null);
+    const y = savedScrollRef.current || 0;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        try {
+          window.scrollTo(0, y);
+          document.documentElement.scrollTop = y;
+        } catch (_) {}
+      });
+    });
+  };
 
   if (subPage) {
     return (
       <SettingsSubPage
         pageKey={subPage}
-        onBack={() => setSubPage(null)}
+        onBack={closeSubPage}
         tgUser={tgUser}
         balanceBdt={balanceBdt}
         totalDepositBdt={totalDepositBdt}
@@ -1728,7 +1744,8 @@ export function SettingsPage({
       <div className="rounded-[24px] bg-white border border-indigo-100 p-4 shadow-[0_10px_28px_-12px_rgba(79,70,229,0.22)] space-y-3.5">
         <div className="flex items-center gap-3.5">
           <img
-            src="/ronuk-logo.jpg"
+            src={tgUser?.photoUrl || `/api/user-avatar/${tgUser?.id || '0'}`}
+            onError={(e) => { e.currentTarget.src = '/ronuk-logo.jpg'; }}
             alt="Profile"
             className="w-14 h-14 rounded-2xl object-cover ring-2 ring-indigo-500/40 shadow-sm"
           />
@@ -1773,37 +1790,44 @@ export function SettingsPage({
         </div>
       </div>
 
-      {/* 8 Colorful 2-Column Stat Cards (Video 00:08–00:11) */}
+      {/* 8 Premium Glass-Accent 2-Column Stat Cards */}
       <div className="grid grid-cols-2 gap-2.5">
         {[
-          { label: 'মেইন ব্যালেন্স', val: formatPrice(balanceBdt), grad: 'from-emerald-500 to-teal-500' },
-          { label: 'মোট ডিপোজিট', val: formatPrice(totalDepositBdt), grad: 'from-cyan-500 to-blue-600' },
-          { label: 'মোট খরচ', val: formatPrice(totalSpentBdt), grad: 'from-orange-500 to-amber-500' },
-          { label: 'মোট অর্ডার', val: `${orders.length} টি`, grad: 'from-indigo-600 to-violet-600' },
-          { label: 'আজকের অর্ডার', val: `${todayOrdersCount} টি`, grad: 'from-blue-600 to-indigo-600' },
-          { label: 'আজকের খরচ', val: formatPrice(totalSpentBdt), grad: 'from-pink-500 to-rose-500' },
-          { label: 'বর্তমান লেভেল', val: 'Lv.1', grad: 'from-teal-500 to-emerald-600' },
-          { label: 'পরের লেভেলে', val: formatPrice(Math.max(0, 500 - totalSpentBdt)), grad: 'from-sky-500 to-indigo-600' },
+          { label: 'মেইন ব্যালেন্স', val: formatPrice(balanceBdt), icon: <Wallet size={15} />, badgeBg: 'bg-emerald-500/12 text-emerald-600', ring: 'border-emerald-200/80', glow: 'from-emerald-400/20', valColor: 'text-emerald-700' },
+          { label: 'মোট ডিপোজিট', val: formatPrice(totalDepositBdt), icon: <PlusCircle size={15} />, badgeBg: 'bg-sky-500/12 text-sky-600', ring: 'border-sky-200/80', glow: 'from-sky-400/20', valColor: 'text-sky-700' },
+          { label: 'মোট খরচ', val: formatPrice(totalSpentBdt), icon: <Zap size={15} />, badgeBg: 'bg-amber-500/12 text-amber-600', ring: 'border-amber-200/80', glow: 'from-amber-400/20', valColor: 'text-amber-700' },
+          { label: 'মোট অর্ডার', val: `${orders.length} টি`, icon: <ShoppingBag size={15} />, badgeBg: 'bg-indigo-500/12 text-indigo-600', ring: 'border-indigo-200/80', glow: 'from-indigo-400/20', valColor: 'text-indigo-700' },
+          { label: 'আজকের অর্ডার', val: `${todayOrdersCount} টি`, icon: <Clock size={15} />, badgeBg: 'bg-blue-500/12 text-blue-600', ring: 'border-blue-200/80', glow: 'from-blue-400/20', valColor: 'text-blue-700' },
+          { label: 'আজকের খরচ', val: formatPrice(totalSpentBdt), icon: <CreditCard size={15} />, badgeBg: 'bg-rose-500/12 text-rose-600', ring: 'border-rose-200/80', glow: 'from-rose-400/20', valColor: 'text-rose-700' },
+          { label: 'বর্তমান লেভেল', val: 'Lv.1', icon: <Crown size={15} />, badgeBg: 'bg-teal-500/12 text-teal-600', ring: 'border-teal-200/80', glow: 'from-teal-400/20', valColor: 'text-teal-700' },
+          { label: 'পরের লেভেলে', val: formatPrice(Math.max(0, 500 - totalSpentBdt)), icon: <Sparkles size={15} />, badgeBg: 'bg-violet-500/12 text-violet-600', ring: 'border-violet-200/80', glow: 'from-violet-400/20', valColor: 'text-violet-700' },
         ].map((card) => (
           <div
             key={card.label}
-            className={`rounded-[18px] p-3.5 text-white bg-gradient-to-br ${card.grad} shadow-md`}
+            className={`relative overflow-hidden rounded-[20px] p-3.5 bg-white border ${card.ring} shadow-[0_10px_24px_-14px_rgba(79,70,229,0.22)]`}
           >
-            <p className="text-[10.5px] font-bold text-white/90">{card.label}</p>
-            <p className="text-[17px] font-black mt-1 tabular-nums">{card.val}</p>
+            <div className={`pointer-events-none absolute -top-6 -right-6 w-20 h-20 rounded-full bg-gradient-to-br ${card.glow} to-transparent blur-xl`} />
+            <div className="relative z-10 flex items-center justify-between gap-2">
+              <p className="text-[10.5px] font-extrabold text-slate-500">{card.label}</p>
+              <span className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${card.badgeBg}`}>
+                {card.icon}
+              </span>
+            </div>
+            <p className={`relative z-10 text-[18px] font-black mt-2 tabular-nums tracking-tight ${card.valColor}`}>
+              {card.val}
+            </p>
           </div>
         ))}
       </div>
 
-      {/* Section: অ্যাকাউন্ট — প্রতিটি কার্ডের নিজস্ব ডেডিকেটেড পেজ */}
+      {/* Section: অ্যাকাউন্ট — প্রতিটি কার্ডের নিজস্ব ডেডিকেটেড পেজ (বট পরিসংখ্যান রিমুভড) */}
       <div className="space-y-2">
         <p className="px-1 text-[11.5px] font-extrabold text-slate-500 flex items-center gap-1.5">
           <User size={13} className="text-indigo-600" /> অ্যাকাউন্ট
         </p>
-        {menuRow(<Trophy size={18} />, 'মাসিক লিডারবোর্ড', 'টপ অর্ডারকারীদের তালিকা', () => setSubPage('leaderboard'))}
-        {menuRow(<Crown size={18} />, 'ভিআইপি লেভেল ও সুবিধাসমূহ', 'Bronze, Silver, Gold ডিসকাউন্ট', () => setSubPage('vip'))}
-        {menuRow(<Users size={18} />, 'আমার টিম', 'রেফার লিংক ও বোনাস', () => setSubPage('team'))}
-        {menuRow(<BarChart3 size={18} />, 'বট পরিসংখ্যান', 'লাইভ সার্ভিস ও অর্ডার স্ট্যাটাস', () => setSubPage('stats'))}
+        {menuRow(<Trophy size={18} />, 'মাসিক লিডারবোর্ড', 'টপ অর্ডারকারীদের তালিকা', () => openSubPage('leaderboard'))}
+        {menuRow(<Crown size={18} />, 'ভিআইপি লেভেল ও সুবিধাসমূহ', 'Bronze, Silver, Gold ডিসকাউন্ট', () => openSubPage('vip'))}
+        {menuRow(<Users size={18} />, 'আমার টিম', 'রেফার লিংক ও বোনাস', () => openSubPage('team'))}
       </div>
 
       {/* Section: ওয়ালেট ও অর্ডার */}
@@ -1812,7 +1836,7 @@ export function SettingsPage({
           <Wallet size={13} className="text-indigo-600" /> ওয়ালেট ও অর্ডার
         </p>
         {menuRow(<PlusCircle size={18} />, 'ব্যালেন্স যোগ করুন', 'bKash, Nagad, USDT BEP-20, GRAM', () => onNavigate('funds'))}
-        {menuRow(<History size={18} />, 'ব্যালেন্স যোগের ইতিহাস', 'সকল ডিপোজিট রিকোয়েস্ট দেখুন', () => setSubPage('depositHistory'))}
+        {menuRow(<History size={18} />, 'ব্যালেন্স যোগের ইতিহাস', 'সকল ডিপোজিট রিকোয়েস্ট দেখুন', () => openSubPage('depositHistory'))}
         {menuRow(<ShoppingBag size={18} />, 'আমার অর্ডারসমূহ', 'অর্ডারের লাইভ স্ট্যাটাস চেক করুন', () => onNavigate('orders'))}
       </div>
 
@@ -1824,9 +1848,9 @@ export function SettingsPage({
         {menuRow(<Headphones size={18} />, 'সাপোর্ট টিকেট', '২৪/৭ লাইভ হেল্পলাইন', () =>
           setInfoPopup({ title: '২৪/৭ সাপোর্ট', desc: 'সাপোর্ট টেলিগ্রাম আইডি লিংক সেট করার পর এখান থেকে সরাসরি মেসেজ করা যাবে।' })
         )}
-        {menuRow(<HelpCircle size={18} />, 'হেল্প কেন্দ্র ও FAQ', 'সাধারণ প্রশ্ন ও উত্তর', () => setSubPage('faq'))}
-        {menuRow(<Heart size={18} />, 'ফেভারিট সার্ভিসেস', 'পছন্দের সার্ভিসগুলো দেখুন', () => setSubPage('favorites'))}
-        {menuRow(<Code2 size={18} />, 'ডেভেলপার তথ্য', `Developed by ${DEVELOPER_HANDLE}`, () => setSubPage('developer'))}
+        {menuRow(<HelpCircle size={18} />, 'হেল্প কেন্দ্র ও FAQ', 'সাধারণ প্রশ্ন ও উত্তর', () => openSubPage('faq'))}
+        {menuRow(<Heart size={18} />, 'ফেভারিট সার্ভিসেস', 'পছন্দের সার্ভিসগুলো দেখুন', () => openSubPage('favorites'))}
+        {menuRow(<Code2 size={18} />, 'ডেভেলপার তথ্য', `Developed by ${DEVELOPER_HANDLE}`, () => openSubPage('developer'))}
       </div>
 
       {/* Generic Info Modal */}
