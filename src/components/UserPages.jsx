@@ -87,6 +87,27 @@ export function OrdersPage({ orders, formatPrice, onRefreshToast }) {
     return 'bg-amber-50 text-amber-700 border-amber-200';
   };
 
+  const counts = useMemo(() => {
+    const c = { all: orders.length, Pending: 0, Processing: 0, Completed: 0, Cancelled: 0 };
+    for (const o of orders) {
+      if (c[o.status] !== undefined) c[o.status] += 1;
+    }
+    return c;
+  }, [orders]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return orders.filter((o) => {
+      if (statusFilter !== 'all' && o.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        String(o.id).toLowerCase().includes(q) ||
+        String(o.serviceName).toLowerCase().includes(q) ||
+        String(o.link).toLowerCase().includes(q)
+      );
+    });
+  }, [orders, search, statusFilter]);
+
   /* ==================== FULL-SCREEN ORDER DETAILS & CREDENTIALS PAGE ==================== */
   if (liveSelectedOrder) {
     return (
@@ -244,27 +265,6 @@ export function OrdersPage({ orders, formatPrice, onRefreshToast }) {
       </div>
     );
   }
-
-  const counts = useMemo(() => {
-    const c = { all: orders.length, Pending: 0, Processing: 0, Completed: 0, Cancelled: 0 };
-    for (const o of orders) {
-      if (c[o.status] !== undefined) c[o.status] += 1;
-    }
-    return c;
-  }, [orders]);
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return orders.filter((o) => {
-      if (statusFilter !== 'all' && o.status !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        String(o.id).toLowerCase().includes(q) ||
-        String(o.serviceName).toLowerCase().includes(q) ||
-        String(o.link).toLowerCase().includes(q)
-      );
-    });
-  }, [orders, search, statusFilter]);
 
   return (
     <div className="space-y-3.5">
