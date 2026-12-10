@@ -508,10 +508,12 @@ export function PremiumPage({
           </div>
         </div>
 
-        {/* Duration / Package Selector */}
+        {/* Duration / Coin Package Selector */}
         <div className="rounded-[22px] bg-white border border-indigo-100 p-4 shadow-xs space-y-2.5">
           <p className="text-[10.5px] font-extrabold text-slate-600 uppercase tracking-wider">
-            ১. প্যাকেজ / মেয়াদ সিলেক্ট করুন
+            {selectedProd.platform === 'tiktok_coin'
+              ? '১. কত কয়েন নিবেন সিলেক্ট করুন'
+              : '১. প্যাকেজ / মেয়াদ সিলেক্ট করুন'}
           </p>
           <div className="grid grid-cols-2 gap-2.5">
             {(selectedProd.plans || []).map((plan) => {
@@ -567,13 +569,19 @@ export function PremiumPage({
         {/* Optional Note */}
         <div className="rounded-[22px] bg-white border border-indigo-100 p-4 shadow-xs space-y-1.5">
           <label className="block text-[10.5px] font-extrabold text-slate-600 uppercase">
-            নোট / ইমেইল / ইউজারনেম (ঐচ্ছিক)
+            {selectedProd.platform === 'tiktok_coin'
+              ? 'TikTok Username / Profile Link (ঐচ্ছিক)'
+              : 'নোট / ইমেইল / ইউজারনেম (ঐচ্ছিক)'}
           </label>
           <input
             type="text"
             value={buyerNote}
             onChange={(e) => setBuyerNote(e.target.value)}
-            placeholder="যদি কোনো বিশেষ তথ্য দিতে চান..."
+            placeholder={
+              selectedProd.platform === 'tiktok_coin'
+                ? '@username বা TikTok লিংক দিন...'
+                : 'যদি কোনো বিশেষ তথ্য দিতে চান...'
+            }
             className="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-indigo-200 focus:border-indigo-500 focus:outline-none text-[12.5px] font-semibold"
           />
         </div>

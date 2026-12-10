@@ -141,6 +141,29 @@ export function PlatformBadgeIcon({ platform, size = 28, active = false, logoUrl
         </div>
       );
 
+    case 'tiktok_coin':
+      return (
+        <svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+          <defs>
+            <linearGradient id="ttCoinOuter" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+              <stop stopColor="#FDE047" />
+              <stop offset="0.5" stopColor="#F59E0B" />
+              <stop offset="1" stopColor="#D97706" />
+            </linearGradient>
+            <linearGradient id="ttCoinInner" x1="8" y1="6" x2="28" y2="30" gradientUnits="userSpaceOnUse">
+              <stop stopColor="#FEF08A" />
+              <stop offset="1" stopColor="#F59E0B" />
+            </linearGradient>
+          </defs>
+          <circle cx="18" cy="18" r="16.5" fill="url(#ttCoinOuter)" stroke="#B45309" strokeWidth="1.2" />
+          <circle cx="18" cy="18" r="13" fill="url(#ttCoinInner)" stroke="#FFFBEB" strokeOpacity="0.65" strokeWidth="1.2" />
+          <path
+            d="M21.2 10.5C21.8 12.2 23.2 13.4 25 13.6V16.2C23.6 16.1 22.3 15.6 21.2 14.8V20.1C21.2 23.1 18.8 25.4 15.9 25.4C13 25.4 10.7 23.1 10.7 20.2C10.7 17.3 13 15 15.9 15C16.3 15 16.6 15.1 16.9 15.2V18C16.6 17.9 16.3 17.8 15.9 17.8C14.6 17.8 13.5 18.9 13.5 20.2C13.5 21.5 14.6 22.6 15.9 22.6C17.3 22.6 18.4 21.6 18.4 20V10.5H21.2Z"
+            fill="#78350F"
+          />
+        </svg>
+      );
+
     case 'netflix':
       return (
         <svg width={size} height={size} viewBox="0 0 32 32" fill="none">

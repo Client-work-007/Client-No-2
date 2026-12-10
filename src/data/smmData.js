@@ -29,6 +29,7 @@ export const PLATFORMS = [
 ];
 
 export const PREMIUM_PLATFORMS = [
+  { id: 'tiktok_coin', name: 'TikTok Coins 🪙' },
   { id: 'youtube', name: 'YouTube' },
   { id: 'telegram', name: 'Telegram' },
   { id: 'netflix', name: 'Netflix' },
@@ -49,6 +50,19 @@ export const PREMIUM_PLATFORMS = [
 ];
 
 export const INITIAL_PREMIUM_PRODUCTS = [
+  {
+    id: 'prem-tiktok-coins',
+    platform: 'tiktok_coin',
+    title: 'TikTok Coins',
+    subtitle: 'Official Coin Recharge • Fast Top-Up • 100% Safe',
+    badge: 'Coins 🪙',
+    plans: [
+      { id: 'ttc-70', label: '70 Coins', priceBdt: 110 },
+      { id: 'ttc-350', label: '350 Coins', priceBdt: 520 },
+      { id: 'ttc-700', label: '700 Coins', priceBdt: 1020 },
+      { id: 'ttc-1400', label: '1,400 Coins', priceBdt: 2000 },
+    ],
+  },
   {
     id: 'prem-youtube',
     platform: 'youtube',

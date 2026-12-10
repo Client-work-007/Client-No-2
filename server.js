@@ -191,6 +191,19 @@ const DEFAULT_PAYMENT_METHODS = [
 
 const DEFAULT_PREMIUM_PRODUCTS = [
   {
+    id: 'prem-tiktok-coins',
+    platform: 'tiktok_coin',
+    title: 'TikTok Coins',
+    subtitle: 'Official Coin Recharge • Fast Top-Up • 100% Safe',
+    badge: 'Coins 🪙',
+    plans: [
+      { id: 'ttc-70', label: '70 Coins', priceBdt: 110 },
+      { id: 'ttc-350', label: '350 Coins', priceBdt: 520 },
+      { id: 'ttc-700', label: '700 Coins', priceBdt: 1020 },
+      { id: 'ttc-1400', label: '1,400 Coins', priceBdt: 2000 },
+    ],
+  },
+  {
     id: 'prem-youtube',
     platform: 'youtube',
     title: 'YouTube Premium',
@@ -344,8 +357,11 @@ async function initStore() {
     }
   }
 
-  // Seed default settings if empty
+  // Seed TikTok Coins once for existing deployments
   const existingSettings = memStore.settings.get('main') || {};
+  if (!existingSettings.seededTiktokCoins && !memStore.premiumProducts.has('prem-tiktok-coins')) {
+    await dbSet('premiumProducts', 'prem-tiktok-coins', DEFAULT_PREMIUM_PRODUCTS[0]);
+  }
   const liveUsdtRate = Number(existingSettings.usdtRateBdt) > 0 ? Number(existingSettings.usdtRateBdt) : USDT_RATE_BDT;
   const liveGramRate = Number(existingSettings.gramRateBdt) > 0 ? Number(existingSettings.gramRateBdt) : GRAM_RATE_BDT;
   const mergedSettings = {
@@ -356,6 +372,7 @@ async function initStore() {
     depositChannelId: String(existingSettings.depositChannelId || process.env.DEPOSIT_CHANNEL_ID || '').trim(),
     usdtRateBdt: liveUsdtRate,
     gramRateBdt: liveGramRate,
+    seededTiktokCoins: true,
   };
   await dbSet('settings', 'main', mergedSettings);
 }
