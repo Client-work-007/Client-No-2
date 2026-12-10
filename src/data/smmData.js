@@ -3,6 +3,32 @@ export const DEVELOPER_PROFILE_URL = 'https://t.me/DevByMaruf';
 export const DEVELOPER_HANDLE = '@DevByMaruf';
 export const DEVELOPER_NAME = 'Maruf Dev </>';
 
+export const VIP_TIERS = [
+  { name: 'Starter', minBdt: 0, discount: '0%', discountPct: 0, badge: 'Lv.1', color: 'from-slate-600 to-slate-800', perks: ['সব স্ট্যান্ডার্ড SMM সার্ভিস', '২৪/৭ অটো অর্ডার সুবিধা'] },
+  { name: 'Bronze', minBdt: 500, discount: '2%', discountPct: 2, badge: 'Lv.2', color: 'from-amber-600 to-orange-600', perks: ['সকল অর্ডারে ২% ডিসকাউন্ট', '৫০০+ টাকা ডিপোজিটে ৫% বোনাস'] },
+  { name: 'Silver', minBdt: 2000, discount: '4%', discountPct: 4, badge: 'Lv.3', color: 'from-slate-400 to-indigo-500', perks: ['সকল অর্ডারে ৪% ডিসকাউন্ট', 'প্রায়োরিটি অর্ডার প্রসেসিং'] },
+  { name: 'Gold', minBdt: 5000, discount: '7%', discountPct: 7, badge: 'Lv.4', color: 'from-amber-400 to-yellow-600', perks: ['সকল অর্ডারে ৭% ডিসকাউন্ট', 'প্রিমিয়াম প্যাকেজে স্পেশাল অফার'] },
+  { name: 'Platinum', minBdt: 15000, discount: '10%', discountPct: 10, badge: 'Lv.5', color: 'from-indigo-600 to-cyan-500', perks: ['সকল অর্ডারে ১০% ডিসকাউন্ট', 'VIP সাপোর্ট ও ইনস্ট্যান্ট ডেলিভারি'] },
+];
+
+export function getVipTierInfo({ balanceBdt = 0, totalDepositBdt = 0, totalSpentBdt = 0 }) {
+  const scoreBdt = Math.max(Number(balanceBdt) || 0, Number(totalDepositBdt) || 0, Number(totalSpentBdt) || 0);
+  let currentIdx = 0;
+  for (let i = VIP_TIERS.length - 1; i >= 0; i--) {
+    if (scoreBdt >= VIP_TIERS[i].minBdt) {
+      currentIdx = i;
+      break;
+    }
+  }
+  const current = VIP_TIERS[currentIdx];
+  const next = VIP_TIERS[currentIdx + 1] || null;
+  const remainingBdt = next ? Math.max(0, next.minBdt - scoreBdt) : 0;
+  const progressPct = next
+    ? Math.min(100, Math.max(0, Math.round(((scoreBdt - current.minBdt) / Math.max(1, next.minBdt - current.minBdt)) * 100)))
+    : 100;
+  return { scoreBdt, current, next, remainingBdt, progressPct };
+}
+
 export const CURRENCIES = [
   { code: 'BDT', country: 'Bangladesh', flag: '🇧🇩', symbol: '৳', rateFromBdt: 1 },
   { code: 'USD', country: 'United States', flag: '🇺🇸', symbol: '$', rateFromBdt: 0.0082 },

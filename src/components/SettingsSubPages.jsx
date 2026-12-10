@@ -23,6 +23,8 @@ import {
   DEVELOPER_HANDLE,
   DEVELOPER_NAME,
   DEVELOPER_PROFILE_URL,
+  VIP_TIERS,
+  getVipTierInfo,
 } from '../data/smmData';
 import { PlatformBadgeIcon } from './PlatformIcons';
 
@@ -143,21 +145,14 @@ export function SettingsSubPage({
 
   /* 2. VIP LEVELS & BENEFITS PAGE */
   if (pageKey === 'vip') {
-    const tiers = [
-      { name: 'Starter', minBdt: 0, discount: '0%', badge: 'Lv.1', color: 'from-slate-600 to-slate-800', perks: ['সব স্ট্যান্ডার্ড SMM সার্ভিস', '২৪/৭ অটো অর্ডার সুবিধা'] },
-      { name: 'Bronze', minBdt: 500, discount: '2%', badge: 'Lv.2', color: 'from-amber-600 to-orange-600', perks: ['সকল অর্ডারে ২% ডিসকাউন্ট', '৫০০+ টাকা ডিপোজিটে ৫% বোনাস'] },
-      { name: 'Silver', minBdt: 2000, discount: '4%', badge: 'Lv.3', color: 'from-slate-400 to-indigo-500', perks: ['সকল অর্ডারে ৪% ডিসকাউন্ট', 'প্রায়োরিটি অর্ডার প্রসেসিং'] },
-      { name: 'Gold', minBdt: 5000, discount: '7%', badge: 'Lv.4', color: 'from-amber-400 to-yellow-600', perks: ['সকল অর্ডারে ৭% ডিসকাউন্ট', 'প্রিমিয়াম প্যাকেজে স্পেশাল অফার'] },
-      { name: 'Platinum', minBdt: 15000, discount: '10%', badge: 'Lv.5', color: 'from-indigo-600 to-cyan-500', perks: ['সকল অর্ডারে ১০% ডিসকাউন্ট', 'VIP সাপোর্ট ও ইনস্ট্যান্ট ডেলিভারি'] },
-    ];
-
-    const currentTier = [...tiers].reverse().find((t) => totalSpentBdt >= t.minBdt) || tiers[0];
+    const vip = getVipTierInfo({ balanceBdt, totalDepositBdt, totalSpentBdt });
+    const currentTier = vip.current;
 
     return (
       <div className="space-y-4">
         <SubPageHeader
           title="ভিআইপি লেভেল ও সুবিধাসমূহ"
-          subtitle="অর্ডার বাড়ান এবং অটোমেটিক ডিসকাউন্ট আনলক করুন"
+          subtitle="ব্যালেন্স/ডিপোজিট বাড়ান এবং অটোমেটিক ডিসকাউন্ট আনলক করুন"
           icon={<Crown size={17} className="text-amber-500" />}
           onBack={onBack}
         />
@@ -171,13 +166,13 @@ export function SettingsSubPage({
           </div>
           <p className="text-[20px] font-black text-slate-900">👑 {currentTier.name} ({currentTier.badge})</p>
           <p className="text-[11.5px] font-bold text-slate-500">
-            মোট খরচ: <b className="text-indigo-700">{formatPrice(totalSpentBdt)}</b>
+            লেভেল স্কোর (ব্যালেন্স/ডিপোজিট): <b className="text-indigo-700">{formatPrice(vip.scoreBdt)}</b>
           </p>
         </div>
 
         <div className="space-y-2.5">
-          {tiers.map((tier) => {
-            const unlocked = totalSpentBdt >= tier.minBdt;
+          {VIP_TIERS.map((tier) => {
+            const unlocked = vip.scoreBdt >= tier.minBdt;
             return (
               <div
                 key={tier.name}
@@ -193,7 +188,7 @@ export function SettingsSubPage({
                     <div>
                       <p className="text-[14px] font-black text-slate-900">{tier.name} সদস্য</p>
                       <p className="text-[10.5px] font-bold text-slate-500">
-                        প্রয়োজন: {tier.minBdt === 0 ? 'ফ্রি' : formatPrice(tier.minBdt)} খরচ
+                        প্রয়োজন: {tier.minBdt === 0 ? 'ফ্রি' : `${formatPrice(tier.minBdt)} ব্যালেন্স/ডিপোজিট`}
                       </p>
                     </div>
                   </div>

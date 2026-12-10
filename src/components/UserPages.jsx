@@ -43,6 +43,7 @@ import {
   DEVELOPER_PROFILE_URL,
   DEVELOPER_HANDLE,
   DEVELOPER_NAME,
+  getVipTierInfo,
 } from '../data/smmData';
 import { PlatformBadgeIcon } from './PlatformIcons';
 import { SettingsSubPage } from './SettingsSubPages';
@@ -1430,7 +1431,7 @@ export function FundsPage({
             ডিপোজিট বোনাস লেভেল
           </span>
           <span className="font-extrabold text-indigo-700 text-right">
-            ৫০০+ টাকায় ৫% বোনাস শুরু!
+            {balanceBdt >= 500 ? '🎉 ৫% ডিপোজিট বোনাস আনলকড!' : '৫০০+ টাকায় ৫% বোনাস শুরু!'}
           </span>
         </div>
         <div className="h-2 rounded-full bg-indigo-50 overflow-hidden">
@@ -1756,7 +1757,8 @@ export function SettingsPage({
   }
 
   const todayOrdersCount = orders.length;
-  const progressPct = Math.min(100, Math.round((totalSpentBdt / 500) * 100));
+  const vip = getVipTierInfo({ balanceBdt, totalDepositBdt, totalSpentBdt });
+  const progressPct = vip.progressPct;
 
   const menuRow = (icon, title, subtitle, onClick) => (
     <button
@@ -1801,7 +1803,7 @@ export function SettingsPage({
             </p>
             <p className="text-[11px] font-bold text-slate-500 mt-0.5">ইউআইডি: {tgUser?.id || '8799135330'}</p>
             <p className="text-[11px] font-bold text-amber-600 mt-0.5">
-              👑 লেভেল: Starter সদস্য
+              👑 লেভেল: {vip.current.name} সদস্য ({vip.current.badge})
             </p>
           </div>
         </div>
@@ -1810,21 +1812,25 @@ export function SettingsPage({
         <div className="rounded-2xl bg-indigo-50/65 border border-indigo-100 p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+              <span className={`w-8 h-8 rounded-xl bg-gradient-to-br ${vip.current.color} text-white flex items-center justify-center`}>
                 <Crown size={16} />
               </span>
               <div>
-                <p className="text-[12.5px] font-black text-slate-900">Starter সদস্য</p>
+                <p className="text-[12.5px] font-black text-slate-900">{vip.current.name} সদস্য ({vip.current.badge})</p>
                 <p className="text-[10px] font-semibold text-slate-500">অ্যাকাউন্ট স্ট্যাটাস</p>
               </div>
             </div>
             <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black">
-              0% ডিসকাউন্ট সক্রিয়
+              {vip.current.discount} ডিসকাউন্ট সক্রিয়
             </span>
           </div>
           <div className="flex items-center justify-between text-[10.5px] font-bold text-slate-500">
             <span>অগ্রগতি: {progressPct}%</span>
-            <span>পরবর্তী: Bronze (৳500 প্রয়োজন)</span>
+            <span>
+              {vip.next
+                ? `পরবর্তী: ${vip.next.name} (${formatPrice(vip.remainingBdt)} বাকি)`
+                : '🏆 সর্বোচ্চ VIP লেভেল আনলকড!'}
+            </span>
           </div>
           <div className="h-2 rounded-full bg-white overflow-hidden">
             <div
@@ -1844,8 +1850,8 @@ export function SettingsPage({
           { label: 'মোট অর্ডার', val: `${orders.length} টি`, icon: <ShoppingBag size={15} />, badgeBg: 'bg-indigo-500/12 text-indigo-600', ring: 'border-indigo-200/80', glow: 'from-indigo-400/20', valColor: 'text-indigo-700' },
           { label: 'আজকের অর্ডার', val: `${todayOrdersCount} টি`, icon: <Clock size={15} />, badgeBg: 'bg-blue-500/12 text-blue-600', ring: 'border-blue-200/80', glow: 'from-blue-400/20', valColor: 'text-blue-700' },
           { label: 'আজকের খরচ', val: formatPrice(totalSpentBdt), icon: <CreditCard size={15} />, badgeBg: 'bg-rose-500/12 text-rose-600', ring: 'border-rose-200/80', glow: 'from-rose-400/20', valColor: 'text-rose-700' },
-          { label: 'বর্তমান লেভেল', val: 'Lv.1', icon: <Crown size={15} />, badgeBg: 'bg-teal-500/12 text-teal-600', ring: 'border-teal-200/80', glow: 'from-teal-400/20', valColor: 'text-teal-700' },
-          { label: 'পরের লেভেলে', val: formatPrice(Math.max(0, 500 - totalSpentBdt)), icon: <Sparkles size={15} />, badgeBg: 'bg-violet-500/12 text-violet-600', ring: 'border-violet-200/80', glow: 'from-violet-400/20', valColor: 'text-violet-700' },
+          { label: 'বর্তমান লেভেল', val: `${vip.current.badge} (${vip.current.name})`, icon: <Crown size={15} />, badgeBg: 'bg-teal-500/12 text-teal-600', ring: 'border-teal-200/80', glow: 'from-teal-400/20', valColor: 'text-teal-700' },
+          { label: 'পরের লেভেলে', val: vip.next ? formatPrice(vip.remainingBdt) : 'MAX 🏆', icon: <Sparkles size={15} />, badgeBg: 'bg-violet-500/12 text-violet-600', ring: 'border-violet-200/80', glow: 'from-violet-400/20', valColor: 'text-violet-700' },
         ].map((card) => (
           <div
             key={card.label}
