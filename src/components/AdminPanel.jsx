@@ -32,8 +32,10 @@ import ModalPortal from './ModalPortal';
 export default function AdminPanel({
   categories,
   customPlatforms = [],
+  hiddenPlatforms = [],
   onSaveCustomPlatformApi,
   onDeleteCustomPlatformApi,
+  onRestorePlatformApi,
   onSaveCategoryApi,
   onDeleteCategoryApi,
   onSaveServiceApi,
@@ -203,10 +205,16 @@ export default function AdminPanel({
     .filter((o) => o.status !== 'Cancelled')
     .reduce((acc, o) => acc + (Number(o.chargeBdt) || 0), 0);
 
+  const [deletePlatModal, setDeletePlatModal] = useState(null); // null | platform object
+  const [deletingPlat, setDeletingPlat] = useState(false);
+
   const platformList = [
-    ...PLATFORMS.filter((p) => p.id !== 'all'),
-    ...(customPlatforms || []),
+    ...PLATFORMS.filter((p) => p.id !== 'all' && !hiddenPlatforms.includes(p.id)),
+    ...(customPlatforms || []).map((c) => ({ ...c, isCustom: true })),
   ];
+  const hiddenBuiltInPlatforms = PLATFORMS.filter(
+    (p) => p.id !== 'all' && hiddenPlatforms.includes(p.id)
+  );
   const activePlatformObj = platformList.find((p) => p.id === activePlatformId) || null;
   const platformCategories = activePlatformId
     ? categories.filter((c) => c.platform === activePlatformId)
@@ -303,13 +311,28 @@ export default function AdminPanel({
     }
   };
 
-  const handleDeleteCustomPlatform = async (platId) => {
+  const handleDeleteCustomPlatform = async (platObj) => {
+    const platId = typeof platObj === 'string' ? platObj : platObj?.id;
+    if (!platId || deletingPlat) return;
+    setDeletingPlat(true);
     try {
       await onDeleteCustomPlatformApi?.(platId);
       if (activePlatformId === platId) setActivePlatformId(null);
-      showAdminToast('success', '🗑️ কাস্টম প্ল্যাটফর্ম ডিলিট করা হয়েছে।');
+      setDeletePlatModal(null);
+      showAdminToast('success', `🗑️ ${platObj?.name || 'প্ল্যাটফর্ম'} ডিলিট করা হয়েছে।`);
     } catch (err) {
       showAdminToast('error', `❌ ${err?.message || 'ডিলিট ব্যর্থ হয়েছে!'}`);
+    } finally {
+      setDeletingPlat(false);
+    }
+  };
+
+  const handleRestorePlatform = async (platObj) => {
+    try {
+      await onRestorePlatformApi?.(platObj.id);
+      showAdminToast('success', `✅ ${platObj.name} আবার ফিরিয়ে আনা হয়েছে!`);
+    } catch (err) {
+      showAdminToast('error', `❌ ${err?.message || 'Restore ব্যর্থ হয়েছে!'}`);
     }
   };
 
@@ -677,19 +700,17 @@ export default function AdminPanel({
                         }}
                         className="relative rounded-[22px] bg-white border border-indigo-100 p-4 shadow-xs flex flex-col items-center text-center gap-2 hover:border-indigo-400 active:scale-95 transition cursor-pointer"
                       >
-                        {p.isCustom && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteCustomPlatform(p.id);
-                            }}
-                            aria-label="Delete Custom Platform"
-                            className="absolute top-2 right-2 w-6 h-6 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center cursor-pointer"
-                          >
-                            <Trash2 size={11} />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeletePlatModal(p);
+                          }}
+                          aria-label={`Delete ${p.name}`}
+                          className="absolute top-2.5 right-2.5 w-7 h-7 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-600 flex items-center justify-center active:scale-90 transition cursor-pointer"
+                        >
+                          <Trash2 size={12} />
+                        </button>
                         <div className="w-13 h-13 rounded-2xl bg-indigo-50/75 flex items-center justify-center">
                           <PlatformBadgeIcon platform={p.id} logoUrl={p.logoUrl} size={32} />
                         </div>
@@ -706,6 +727,72 @@ export default function AdminPanel({
                     );
                   })}
                 </div>
+
+                {hiddenBuiltInPlatforms.length > 0 && (
+                  <div className="rounded-[20px] bg-white border border-slate-200 p-3.5 space-y-2.5">
+                    <p className="text-[11px] font-black text-slate-500 uppercase tracking-wider">
+                      ডিলিট করা প্ল্যাটফর্ম ({hiddenBuiltInPlatforms.length}) — ক্লিক করে ফিরিয়ে আনুন
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {hiddenBuiltInPlatforms.map((hp) => (
+                        <button
+                          key={hp.id}
+                          type="button"
+                          onClick={() => handleRestorePlatform(hp)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[11px] font-black active:scale-95 transition cursor-pointer"
+                        >
+                          <Plus size={12} />
+                          <span>{hp.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Confirm Delete Platform Modal */}
+                <ModalPortal open={Boolean(deletePlatModal)}>
+                  {deletePlatModal && (
+                    <div
+                      className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+                      onClick={() => !deletingPlat && setDeletePlatModal(null)}
+                    >
+                      <div
+                        className="w-full max-w-[340px] rounded-[26px] bg-white border border-rose-100 p-5 shadow-2xl space-y-4 text-center"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
+                          <Trash2 size={24} />
+                        </div>
+                        <div className="space-y-1">
+                          <h4 className="text-[16px] font-black text-slate-900">
+                            প্ল্যাটফর্ম ডিলিট করবেন?
+                          </h4>
+                          <p className="text-[12px] font-semibold text-slate-500 leading-relaxed">
+                            <b className="text-slate-900">{deletePlatModal.name}</b> প্ল্যাটফর্মটি ইউজার ও অ্যাডমিন প্যানেল থেকে মুছে ফেলা হবে।
+                          </p>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            disabled={deletingPlat}
+                            onClick={() => setDeletePlatModal(null)}
+                            className="h-11 rounded-2xl bg-slate-100 text-slate-700 text-[12px] font-black cursor-pointer disabled:opacity-60"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deletingPlat}
+                            onClick={() => handleDeleteCustomPlatform(deletePlatModal)}
+                            className="h-11 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-[12px] font-black cursor-pointer disabled:opacity-60"
+                          >
+                            {deletingPlat ? 'Deleting...' : 'হ্যাঁ, Delete করুন'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </ModalPortal>
               </div>
             ) : (
               <div className="space-y-3.5 pb-16">

@@ -104,6 +104,7 @@ export default function App() {
   // Live Backend-Synced State (Supabase via Express API + safe initial fallback)
   const [categories, setCategories] = useState(INITIAL_CATEGORIES);
   const [customPlatforms, setCustomPlatforms] = useState([]);
+  const [hiddenPlatforms, setHiddenPlatforms] = useState([]);
   const [showCustomPlatforms, setShowCustomPlatforms] = useState(false);
   const [premiumProducts, setPremiumProducts] = useState(INITIAL_PREMIUM_PRODUCTS);
   const [orders, setOrders] = useState(INITIAL_ORDERS);
@@ -143,6 +144,7 @@ export default function App() {
       if (data?.success) {
         if (Array.isArray(data.categories) && data.categories.length > 0) setCategories(data.categories);
         if (Array.isArray(data.customPlatforms)) setCustomPlatforms(data.customPlatforms);
+        if (Array.isArray(data.hiddenPlatforms)) setHiddenPlatforms(data.hiddenPlatforms);
         if (Array.isArray(data.premiumProducts)) setPremiumProducts(data.premiumProducts);
         if (Array.isArray(data.orders)) setOrders(data.orders);
         if (Array.isArray(data.deposits)) setDeposits(data.deposits);
@@ -175,6 +177,7 @@ export default function App() {
       if (data?.success) {
         if (Array.isArray(data.categories)) setCategories(data.categories);
         if (Array.isArray(data.customPlatforms)) setCustomPlatforms(data.customPlatforms);
+        if (Array.isArray(data.hiddenPlatforms)) setHiddenPlatforms(data.hiddenPlatforms);
         if (Array.isArray(data.premiumProducts)) setPremiumProducts(data.premiumProducts);
         if (Array.isArray(data.orders)) setAdminOrders(data.orders);
         if (Array.isArray(data.deposits)) setAdminDeposits(data.deposits);
@@ -251,9 +254,10 @@ export default function App() {
   }, []);
 
   const filteredCategories = useMemo(() => {
-    if (selectedPlatform === 'all') return categories;
-    return categories.filter((c) => c.platform === selectedPlatform);
-  }, [categories, selectedPlatform]);
+    const visibleCats = categories.filter((c) => !hiddenPlatforms.includes(c.platform));
+    if (selectedPlatform === 'all') return visibleCats;
+    return visibleCats.filter((c) => c.platform === selectedPlatform);
+  }, [categories, selectedPlatform, hiddenPlatforms]);
 
   const activeCategory = useMemo(() => {
     return (
@@ -480,8 +484,16 @@ export default function App() {
   };
 
   const handleDeleteCustomPlatformApi = async (platId) => {
-    await apiJson(`/api/admin/custom-platforms/${encodeURIComponent(platId)}`, {
+    await apiJson(`/api/admin/platforms/${encodeURIComponent(platId)}`, {
       method: 'DELETE',
+      headers: adminHeaders(),
+    });
+    await loadAdminOverview();
+  };
+
+  const handleRestorePlatformApi = async (platId) => {
+    await apiJson(`/api/admin/platforms/${encodeURIComponent(platId)}/restore`, {
+      method: 'POST',
       headers: adminHeaders(),
     });
     await loadAdminOverview();
@@ -727,8 +739,10 @@ export default function App() {
       <AdminPanel
         categories={categories}
         customPlatforms={customPlatforms}
+        hiddenPlatforms={hiddenPlatforms}
         onSaveCustomPlatformApi={handleSaveCustomPlatformApi}
         onDeleteCustomPlatformApi={handleDeleteCustomPlatformApi}
+        onRestorePlatformApi={handleRestorePlatformApi}
         onSaveCategoryApi={handleSaveCategoryApi}
         onDeleteCategoryApi={handleDeleteCategoryApi}
         onSaveServiceApi={handleSaveServiceApi}
@@ -993,7 +1007,7 @@ export default function App() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-5 gap-2.5">
-                    {PLATFORMS.map((plat) => {
+                    {PLATFORMS.filter((plat) => !hiddenPlatforms.includes(plat.id)).map((plat) => {
                       const isActive = selectedPlatform === plat.id;
                       return (
                         <button

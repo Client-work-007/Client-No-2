@@ -990,6 +990,7 @@ app.get('/api/bootstrap', async (req, res) => {
       user,
       categories,
       customPlatforms,
+      hiddenPlatforms: Array.isArray(settings.hiddenPlatforms) ? settings.hiddenPlatforms : [],
       premiumProducts,
       orders: userOrders,
       deposits: userDeposits,
@@ -1568,6 +1569,7 @@ app.get('/api/admin/overview', (req, res) => {
     success: true,
     categories,
     customPlatforms,
+    hiddenPlatforms: Array.isArray(settings.hiddenPlatforms) ? settings.hiddenPlatforms : [],
     premiumProducts,
     orders,
     deposits,
@@ -1606,6 +1608,38 @@ app.delete('/api/admin/custom-platforms/:id', async (req, res) => {
   const pid = String(req.params.id || '');
   await dbDelete('customPlatforms', pid);
   res.json({ success: true });
+});
+
+app.delete('/api/admin/platforms/:id', async (req, res) => {
+  const pid = String(req.params.id || '').trim();
+  if (!pid || pid === 'all') {
+    return res.status(400).json({ error: 'Invalid platform ID' });
+  }
+  if (memStore.customPlatforms.has(pid)) {
+    await dbDelete('customPlatforms', pid);
+    for (const [cid, cat] of memStore.categories.entries()) {
+      if (cat.platform === pid) {
+        await dbDelete('categories', cid);
+      }
+    }
+    return res.json({ success: true, deletedType: 'custom' });
+  }
+  const settings = getSettings();
+  const prevHidden = Array.isArray(settings.hiddenPlatforms) ? settings.hiddenPlatforms : [];
+  if (!prevHidden.includes(pid)) {
+    settings.hiddenPlatforms = [...prevHidden, pid];
+    await dbSet('settings', 'main', settings);
+  }
+  res.json({ success: true, deletedType: 'builtin', hiddenPlatforms: settings.hiddenPlatforms });
+});
+
+app.post('/api/admin/platforms/:id/restore', async (req, res) => {
+  const pid = String(req.params.id || '').trim();
+  const settings = getSettings();
+  const prevHidden = Array.isArray(settings.hiddenPlatforms) ? settings.hiddenPlatforms : [];
+  settings.hiddenPlatforms = prevHidden.filter((x) => x !== pid);
+  await dbSet('settings', 'main', settings);
+  res.json({ success: true, hiddenPlatforms: settings.hiddenPlatforms });
 });
 
 // ==================== ADMIN PREMIUM PRODUCTS CRUD ====================
