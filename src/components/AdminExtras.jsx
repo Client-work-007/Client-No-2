@@ -16,6 +16,7 @@ import {
   Send,
   RefreshCw,
 } from 'lucide-react';
+import ModalPortal from './ModalPortal';
 
 function UserAvatar({ user, size = 42 }) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -295,13 +296,10 @@ export function AdminUsersView({ adminHeaders, onBack, onUsersChanged }) {
 
       {/* User Full Details & Control Popup Modal */}
       {selectedUser && (
-        <div
-          onClick={() => setSelectedUser(null)}
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
-        >
+        <ModalPortal onClose={() => setSelectedUser(null)}>
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[375px] rounded-[26px] bg-white p-5 shadow-2xl border border-indigo-100 space-y-4 max-h-[88vh] overflow-y-auto"
+            className="w-full max-w-[375px] rounded-[26px] bg-white p-5 shadow-2xl border border-indigo-100 space-y-4 max-h-[85dvh] overflow-y-auto"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
@@ -418,7 +416,7 @@ export function AdminUsersView({ adminHeaders, onBack, onUsersChanged }) {
               <span>{selectedUser.banned ? 'Unban This User' : 'Ban This User'}</span>
             </button>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );

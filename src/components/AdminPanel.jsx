@@ -27,6 +27,7 @@ import {
 import { BRAND_NAME, PLATFORMS, PREMIUM_PLATFORMS } from '../data/smmData';
 import { PlatformBadgeIcon } from './PlatformIcons';
 import { AdminUsersView, AdminBroadcastView } from './AdminExtras';
+import ModalPortal from './ModalPortal';
 
 export default function AdminPanel({
   categories,
@@ -1399,14 +1400,11 @@ export default function AdminPanel({
 
         {/* ==================== ADD / EDIT CATEGORY MODAL ==================== */}
         {catModal && (
-          <div
-            onClick={() => setCatModal(null)}
-            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
-          >
+          <ModalPortal onClose={() => setCatModal(null)}>
             <form
               onSubmit={handleSaveCategory}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[360px] rounded-[24px] bg-white p-5 shadow-2xl space-y-3"
+              className="w-full max-w-[360px] rounded-[24px] bg-white p-5 shadow-2xl space-y-3 max-h-[85dvh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <h4 className="text-[15px] font-black text-slate-900">
@@ -1478,19 +1476,16 @@ export default function AdminPanel({
                 Save Category
               </button>
             </form>
-          </div>
+          </ModalPortal>
         )}
 
         {/* ==================== ADD / EDIT SERVICE MODAL ==================== */}
         {srvModal && (
-          <div
-            onClick={() => setSrvModal(null)}
-            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
-          >
+          <ModalPortal onClose={() => setSrvModal(null)}>
             <form
               onSubmit={handleSaveService}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[360px] rounded-[24px] bg-white p-5 shadow-2xl space-y-2.5"
+              className="w-full max-w-[360px] rounded-[24px] bg-white p-5 shadow-2xl space-y-2.5 max-h-[85dvh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <h4 className="text-[15px] font-black text-slate-900">
@@ -1613,19 +1608,16 @@ export default function AdminPanel({
                 Save Service
               </button>
             </form>
-          </div>
+          </ModalPortal>
         )}
 
         {/* ==================== ADD / EDIT PREMIUM PRODUCT MODAL ==================== */}
         {premModal && (
-          <div
-            onClick={() => setPremModal(null)}
-            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
-          >
+          <ModalPortal onClose={() => setPremModal(null)}>
             <form
               onSubmit={handleSavePremiumProduct}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[375px] rounded-[24px] bg-white p-5 shadow-2xl space-y-3 max-h-[86vh] overflow-y-auto"
+              className="w-full max-w-[375px] rounded-[24px] bg-white p-5 shadow-2xl space-y-3 max-h-[85dvh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <h4 className="text-[15px] font-black text-slate-900 flex items-center gap-1.5">
@@ -1787,19 +1779,16 @@ export default function AdminPanel({
                 Save Premium Service
               </button>
             </form>
-          </div>
+          </ModalPortal>
         )}
 
         {/* ==================== DELIVER PREMIUM CREDENTIALS MODAL ==================== */}
         {deliverModal && (
-          <div
-            onClick={() => setDeliverModal(null)}
-            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
-          >
+          <ModalPortal onClose={() => setDeliverModal(null)}>
             <form
               onSubmit={handleSubmitDeliver}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[370px] rounded-[24px] bg-white p-5 shadow-2xl space-y-3"
+              className="w-full max-w-[370px] rounded-[24px] bg-white p-5 shadow-2xl space-y-3 max-h-[85dvh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <div>
@@ -1879,19 +1868,16 @@ export default function AdminPanel({
                 <span>{deliverModal.saving ? 'Sending...' : 'Send Credentials to User'}</span>
               </button>
             </form>
-          </div>
+          </ModalPortal>
         )}
 
         {/* ==================== SET & SEND OTP ONLY MODAL ==================== */}
         {otpModal && (
-          <div
-            onClick={() => setOtpModal(null)}
-            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
-          >
+          <ModalPortal onClose={() => setOtpModal(null)}>
             <form
               onSubmit={handleSubmitOtp}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[350px] rounded-[24px] bg-white p-5 shadow-2xl space-y-3"
+              className="w-full max-w-[350px] rounded-[24px] bg-white p-5 shadow-2xl space-y-3 max-h-[85dvh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <div>
@@ -1936,19 +1922,16 @@ export default function AdminPanel({
                 <span>{otpModal.saving ? 'Sending OTP...' : 'Send OTP to User'}</span>
               </button>
             </form>
-          </div>
+          </ModalPortal>
         )}
 
         {/* ==================== CREATE CUSTOM PLATFORM MODAL ==================== */}
         {customPlatModal && (
-          <div
-            onClick={() => setCustomPlatModal(null)}
-            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
-          >
+          <ModalPortal onClose={() => setCustomPlatModal(null)}>
             <form
               onSubmit={handleSaveCustomPlatform}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[360px] rounded-[24px] bg-white p-5 shadow-2xl space-y-3"
+              className="w-full max-w-[360px] rounded-[24px] bg-white p-5 shadow-2xl space-y-3 max-h-[85dvh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <h4 className="text-[15px] font-black text-slate-900">Create New Platform</h4>
@@ -2017,7 +2000,7 @@ export default function AdminPanel({
                 {savingItem ? 'Creating...' : 'Create Platform'}
               </button>
             </form>
-          </div>
+          </ModalPortal>
         )}
       </div>
     </div>

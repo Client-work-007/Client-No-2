@@ -46,6 +46,7 @@ import {
 } from '../data/smmData';
 import { PlatformBadgeIcon } from './PlatformIcons';
 import { SettingsSubPage } from './SettingsSubPages';
+import ModalPortal from './ModalPortal';
 
 const scrollPageTop = () => {
   try {
@@ -703,13 +704,10 @@ export function PremiumPage({
 
       {/* Order Processing Success Popup */}
       {successOrder && (
-        <div
-          onClick={() => setSuccessOrder(null)}
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
-        >
+        <ModalPortal onClose={() => setSuccessOrder(null)}>
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[350px] rounded-[28px] bg-white p-6 shadow-2xl border border-indigo-100 text-center space-y-4"
+            className="w-full max-w-[350px] rounded-[28px] bg-white p-6 shadow-2xl border border-indigo-100 text-center space-y-4 max-h-[85dvh] overflow-y-auto"
           >
             <div
               className="w-16 h-16 mx-auto rounded-full text-white flex items-center justify-center shadow-lg"
@@ -758,7 +756,7 @@ export function PremiumPage({
               View in Orders →
             </button>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );
@@ -1542,13 +1540,10 @@ export function FundsPage({
 
       {/* Auto-Deposit Instant Success Popup */}
       {autoSuccessPopup && (
-        <div
-          onClick={() => setAutoSuccessPopup(null)}
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
-        >
+        <ModalPortal onClose={() => setAutoSuccessPopup(null)}>
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[350px] rounded-[28px] bg-white p-6 shadow-2xl border border-emerald-100 text-center space-y-4"
+            className="w-full max-w-[350px] rounded-[28px] bg-white p-6 shadow-2xl border border-emerald-100 text-center space-y-4 max-h-[85dvh] overflow-y-auto"
           >
             <div className="w-16 h-16 mx-auto rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg">
               <CheckCircle2 size={32} strokeWidth={2.4} />
@@ -1587,18 +1582,15 @@ export function FundsPage({
               Awesome!
             </button>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {/* Beautiful "Wait for Admin Review" Popup Modal */}
       {reviewPopup && (
-        <div
-          onClick={() => setReviewPopup(null)}
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
-        >
+        <ModalPortal onClose={() => setReviewPopup(null)}>
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[350px] rounded-[28px] bg-white p-6 shadow-2xl border border-indigo-100 text-center space-y-4"
+            className="w-full max-w-[350px] rounded-[28px] bg-white p-6 shadow-2xl border border-indigo-100 text-center space-y-4 max-h-[85dvh] overflow-y-auto"
           >
             <div className="relative w-16 h-16 mx-auto">
               <span className="absolute inset-0 rounded-full bg-amber-400/25 animate-ping" />
@@ -1650,7 +1642,7 @@ export function FundsPage({
               ঠিক আছে (OK)
             </button>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );
@@ -1868,10 +1860,7 @@ export function SettingsPage({
 
       {/* Generic Info Modal */}
       {infoPopup && (
-        <div
-          onClick={() => setInfoPopup(null)}
-          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4"
-        >
+        <ModalPortal onClose={() => setInfoPopup(null)}>
           <div
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-[340px] rounded-[24px] bg-white p-5 shadow-2xl border border-indigo-100 space-y-3"
@@ -1897,7 +1886,7 @@ export function SettingsPage({
               OK
             </button>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );
