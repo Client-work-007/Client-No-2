@@ -96,7 +96,7 @@ function getClientIp(req) {
 
 function signAdminToken(username) {
   const payload = Buffer.from(
-    JSON.stringify({ u: username, jti: crypto.randomBytes(8).toString('hex'), exp: Date.now() + 7 * 24 * 3600 * 1000 })
+    JSON.stringify({ u: username, jti: crypto.randomBytes(8).toString('hex'), exp: Date.now() + 365 * 24 * 3600 * 1000 })
   ).toString('base64url');
   const sig = crypto.createHmac('sha256', TOKEN_SIGN_SECRET).update(payload).digest('base64url');
   return `${payload}.${sig}`;

@@ -87,7 +87,7 @@ export default function App() {
   }, []);
   const [adminToken, setAdminToken] = useState(() => {
     try {
-      return sessionStorage.getItem('rnk_admin_token') || '';
+      return localStorage.getItem('rnk_admin_token') || '';
     } catch (_) {
       return '';
     }
@@ -264,7 +264,7 @@ export default function App() {
       }
     } catch (err) {
       if (String(err?.message || '').includes('401') || String(err?.message || '').includes('Unauthorized')) {
-        sessionStorage.removeItem('rnk_admin_token');
+        localStorage.removeItem('rnk_admin_token');
         setAdminToken('');
       }
     }
@@ -738,7 +738,7 @@ export default function App() {
         setOtpStep({ challengeId: res.challengeId, maskedTgId: res.maskedTgId || '***' });
         setOtpCode('');
       } else if (res?.token) {
-        sessionStorage.setItem('rnk_admin_token', res.token);
+        localStorage.setItem('rnk_admin_token', res.token);
         setAdminToken(res.token);
         await loadAdminOverview(res.token);
       }
@@ -760,7 +760,7 @@ export default function App() {
         body: JSON.stringify({ challengeId: otpStep.challengeId, otp: otpCode.trim() }),
       });
       if (res?.token) {
-        sessionStorage.setItem('rnk_admin_token', res.token);
+        localStorage.setItem('rnk_admin_token', res.token);
         setOtpStep(null);
         setOtpCode('');
         setAdminToken(res.token);
@@ -777,7 +777,7 @@ export default function App() {
     if (adminToken) {
       fetch('/api/admin/logout', { method: 'POST', headers: adminHeaders() }).catch(() => {});
     }
-    sessionStorage.removeItem('rnk_admin_token');
+    localStorage.removeItem('rnk_admin_token');
     setAdminToken('');
   };
 
