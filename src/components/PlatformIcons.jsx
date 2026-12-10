@@ -1,7 +1,17 @@
 import React from 'react';
 import { BRAND_NAME } from '../data/smmData';
 
-export function PlatformBadgeIcon({ platform, size = 28, active = false }) {
+export function PlatformBadgeIcon({ platform, size = 28, active = false, logoUrl = '' }) {
+  if (logoUrl) {
+    return (
+      <img
+        src={logoUrl}
+        alt={platform || 'Platform'}
+        style={{ width: size, height: size }}
+        className="rounded-lg object-contain shrink-0"
+      />
+    );
+  }
   switch (platform) {
     case 'all':
       return (

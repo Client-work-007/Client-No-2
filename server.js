@@ -11,7 +11,13 @@ const TelegramBot = require('node-telegram-bot-api');
 const PORT = Number(process.env.PORT || 3000);
 const BRAND_NAME = 'Ꮢᴏɴᴜᴋ Sᴍᴍ Ꮲᴀɴᴇʟ';
 const SUPABASE_URL = String(process.env.SUPABASE_URL || '').trim();
-const SUPABASE_KEY = String(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const SUPABASE_KEY = String(
+  process.env.SUPABASE_SECRET_KEY ||
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_KEY ||
+  process.env.SUPABASE_ANON_KEY ||
+  ''
+).trim();
 const BOT_TOKEN = String(process.env.BOT_TOKEN || '').trim();
 const RAW_APP_URL = String(process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || '').trim().replace(/\/+$/, '');
 const APP_URL = (!RAW_APP_URL || RAW_APP_URL.includes('YOUR-RENDER-URL'))
@@ -242,6 +248,7 @@ const DEFAULT_PREMIUM_PRODUCTS = [
 const memStore = {
   users: new Map(),
   categories: new Map(),
+  customPlatforms: new Map(),
   premiumProducts: new Map(),
   orders: new Map(),
   deposits: new Map(),
@@ -251,6 +258,7 @@ const memStore = {
   settings: new Map(),
 };
 let supabaseReady = false;
+let supabaseLastError = '';
 
 async function dbSet(collection, id, data) {
   const cleanId = String(id);
@@ -290,11 +298,15 @@ async function initStore() {
         }
         console.log(`[Supabase] ✓ Loaded ${data.length} docs from ronuk_docs.`);
       } else {
-        console.warn('[Supabase] Table ronuk_docs not ready yet — run supabase_schema.sql in Supabase SQL Editor. Using memory store until table exists:', error?.message);
+        supabaseLastError = error?.message || 'Table ronuk_docs query failed';
+        console.warn('[Supabase] Table ronuk_docs not ready yet — run supabase_schema.sql in Supabase SQL Editor. Using memory store until table exists:', supabaseLastError);
       }
     } catch (e) {
-      console.warn('[Supabase] Init warning:', e.message);
+      supabaseLastError = e?.message || 'Supabase connection failed';
+      console.warn('[Supabase] Init warning:', supabaseLastError);
     }
+  } else {
+    supabaseLastError = 'SUPABASE_URL or SUPABASE_SECRET_KEY is missing in Render Environment Variables';
   }
 
   // Seed default categories if empty
@@ -830,7 +842,13 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
-app.get('/healthz', (req, res) => res.status(200).json({ ok: true, supabaseReady, brand: BRAND_NAME }));
+app.get('/healthz', (req, res) => res.status(200).json({
+  ok: true,
+  supabaseReady,
+  supabaseConfigured: Boolean(SUPABASE_URL && SUPABASE_KEY),
+  supabaseError: supabaseReady ? '' : supabaseLastError,
+  brand: BRAND_NAME,
+}));
 
 app.get('/api/bootstrap', async (req, res) => {
   try {
@@ -845,6 +863,7 @@ app.get('/api/bootstrap', async (req, res) => {
     }
     const settings = getSettings();
     const categories = Array.from(memStore.categories.values());
+    const customPlatforms = Array.from(memStore.customPlatforms.values()).sort((a, b) => (a.ts || 0) - (b.ts || 0));
     const premiumProducts = Array.from(memStore.premiumProducts.values());
     const userOrders = Array.from(memStore.orders.values())
       .filter((o) => String(o.userId) === userId)
@@ -900,6 +919,7 @@ app.get('/api/bootstrap', async (req, res) => {
       success: true,
       user,
       categories,
+      customPlatforms,
       premiumProducts,
       orders: userOrders,
       deposits: userDeposits,
@@ -1440,12 +1460,14 @@ app.use('/api/admin', requireAdminAuth);
 app.get('/api/admin/overview', (req, res) => {
   const settings = getSettings();
   const categories = Array.from(memStore.categories.values());
+  const customPlatforms = Array.from(memStore.customPlatforms.values()).sort((a, b) => (a.ts || 0) - (b.ts || 0));
   const premiumProducts = Array.from(memStore.premiumProducts.values());
   const orders = Array.from(memStore.orders.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
   const deposits = Array.from(memStore.deposits.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
   res.json({
     success: true,
     categories,
+    customPlatforms,
     premiumProducts,
     orders,
     deposits,
@@ -1456,8 +1478,34 @@ app.get('/api/admin/overview', (req, res) => {
       ...getLiveRates(),
       trustpayEnabled: Boolean(TRUSTPAY_API_KEY),
     },
+    supabaseReady,
+    supabaseError: supabaseReady ? '' : supabaseLastError,
     totalUsers: memStore.users.size,
   });
+});
+
+// ==================== ADMIN CUSTOM PLATFORMS CRUD ====================
+app.post('/api/admin/custom-platforms', async (req, res) => {
+  const name = String(req.body?.name || '').trim();
+  const logoUrl = String(req.body?.logoUrl || '').trim();
+  if (!name) return res.status(400).json({ error: 'Platform name is required' });
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'custom';
+  const plat = {
+    id: `cplat-${slug}-${Date.now().toString(36)}`,
+    name,
+    logoUrl,
+    isCustom: true,
+    createdAt: formatBdTime(),
+    ts: Date.now(),
+  };
+  await dbSet('customPlatforms', plat.id, plat);
+  res.json({ success: true, platform: plat });
+});
+
+app.delete('/api/admin/custom-platforms/:id', async (req, res) => {
+  const pid = String(req.params.id || '');
+  await dbDelete('customPlatforms', pid);
+  res.json({ success: true });
 });
 
 // ==================== ADMIN PREMIUM PRODUCTS CRUD ====================

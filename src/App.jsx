@@ -102,6 +102,8 @@ export default function App() {
 
   // Live Backend-Synced State (Supabase via Express API + safe initial fallback)
   const [categories, setCategories] = useState(INITIAL_CATEGORIES);
+  const [customPlatforms, setCustomPlatforms] = useState([]);
+  const [showCustomPlatforms, setShowCustomPlatforms] = useState(false);
   const [premiumProducts, setPremiumProducts] = useState(INITIAL_PREMIUM_PRODUCTS);
   const [orders, setOrders] = useState(INITIAL_ORDERS);
   const [deposits, setDeposits] = useState(INITIAL_DEPOSITS);
@@ -117,6 +119,8 @@ export default function App() {
   const [botStats, setBotStats] = useState(null);
   const [referralData, setReferralData] = useState(null);
   const [totalUsers, setTotalUsers] = useState(0);
+  const [supabaseReady, setSupabaseReady] = useState(true);
+  const [supabaseError, setSupabaseError] = useState('');
   const [isBanned, setIsBanned] = useState(false);
   const [cryptoRates, setCryptoRates] = useState({ usdtRateBdt: 125, gramRateBdt: 2.5, trustpayEnabled: false });
 
@@ -137,6 +141,7 @@ export default function App() {
       const data = await apiJson(`/api/bootstrap?${qs}`);
       if (data?.success) {
         if (Array.isArray(data.categories) && data.categories.length > 0) setCategories(data.categories);
+        if (Array.isArray(data.customPlatforms)) setCustomPlatforms(data.customPlatforms);
         if (Array.isArray(data.premiumProducts)) setPremiumProducts(data.premiumProducts);
         if (Array.isArray(data.orders)) setOrders(data.orders);
         if (Array.isArray(data.deposits)) setDeposits(data.deposits);
@@ -168,6 +173,7 @@ export default function App() {
       });
       if (data?.success) {
         if (Array.isArray(data.categories)) setCategories(data.categories);
+        if (Array.isArray(data.customPlatforms)) setCustomPlatforms(data.customPlatforms);
         if (Array.isArray(data.premiumProducts)) setPremiumProducts(data.premiumProducts);
         if (Array.isArray(data.orders)) setAdminOrders(data.orders);
         if (Array.isArray(data.deposits)) setAdminDeposits(data.deposits);
@@ -179,6 +185,8 @@ export default function App() {
         if (data.referralData) setReferralData(data.referralData);
         if (data.cryptoRates) setCryptoRates(data.cryptoRates);
         if (typeof data.totalUsers === 'number') setTotalUsers(data.totalUsers);
+        if (typeof data.supabaseReady === 'boolean') setSupabaseReady(data.supabaseReady);
+        setSupabaseError(data.supabaseError || '');
       }
     } catch (err) {
       if (String(err?.message || '').includes('401') || String(err?.message || '').includes('Unauthorized')) {
@@ -426,6 +434,23 @@ export default function App() {
     await loadAdminOverview();
   };
 
+  const handleSaveCustomPlatformApi = async (data) => {
+    await apiJson('/api/admin/custom-platforms', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(data),
+    });
+    await loadAdminOverview();
+  };
+
+  const handleDeleteCustomPlatformApi = async (platId) => {
+    await apiJson(`/api/admin/custom-platforms/${encodeURIComponent(platId)}`, {
+      method: 'DELETE',
+      headers: adminHeaders(),
+    });
+    await loadAdminOverview();
+  };
+
   const handleSaveServiceApi = async (mode, categoryId, data) => {
     if (mode === 'add') {
       await apiJson(`/api/admin/categories/${encodeURIComponent(categoryId)}/services`, { method: 'POST', headers: adminHeaders(), body: JSON.stringify(data) });
@@ -649,6 +674,9 @@ export default function App() {
     return (
       <AdminPanel
         categories={categories}
+        customPlatforms={customPlatforms}
+        onSaveCustomPlatformApi={handleSaveCustomPlatformApi}
+        onDeleteCustomPlatformApi={handleDeleteCustomPlatformApi}
         onSaveCategoryApi={handleSaveCategoryApi}
         onDeleteCategoryApi={handleDeleteCategoryApi}
         onSaveServiceApi={handleSaveServiceApi}
@@ -671,6 +699,8 @@ export default function App() {
         depositChannelId={depositChannelId}
         onSaveChannels={handleSaveChannels}
         totalUsers={totalUsers}
+        supabaseReady={supabaseReady}
+        supabaseError={supabaseError}
         adminHeaders={adminHeaders}
         onReloadOverview={loadAdminOverview}
         onExitAdmin={handleAdminLogout}
@@ -861,26 +891,86 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-5 gap-2.5">
-                  {PLATFORMS.map((plat) => {
-                    const isActive = selectedPlatform === plat.id;
-                    return (
+                {showCustomPlatforms ? (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 px-0.5">
                       <button
-                        key={plat.id}
                         type="button"
-                        onClick={() => handleSelectPlatform(plat.id)}
-                        title={plat.name}
-                        className={`aspect-square rounded-[18px] flex items-center justify-center transition-all duration-200 active:scale-92 cursor-pointer border ${
-                          isActive
-                            ? 'bg-gradient-to-br from-[#4338CA] to-[#0EA5E9] border-indigo-400 shadow-[0_10px_22px_-6px_rgba(79,70,229,0.65)] scale-[1.03]'
-                            : 'bg-white border-indigo-100/90 shadow-[0_6px_16px_-8px_rgba(79,70,229,0.16)] hover:border-indigo-200'
-                        }`}
+                        onClick={() => {
+                          setShowCustomPlatforms(false);
+                          handleSelectPlatform('all');
+                        }}
+                        className="h-9 px-3.5 rounded-xl bg-white border border-indigo-200 text-indigo-700 text-[12px] font-black flex items-center gap-1.5 shadow-xs active:scale-95 transition cursor-pointer"
                       >
-                        <PlatformBadgeIcon platform={plat.id} size={28} active={isActive} />
+                        ← Back
                       </button>
-                    );
-                  })}
-                </div>
+                      <span className="text-[11px] font-extrabold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full">
+                        More Platforms ({customPlatforms.length})
+                      </span>
+                    </div>
+
+                    {customPlatforms.length === 0 ? (
+                      <div className="rounded-[18px] bg-white border border-indigo-100 p-4 text-center text-[12px] font-bold text-slate-500">
+                        এখনো কোনো কাস্টম প্ল্যাটফর্ম যোগ করা হয়নি (Admin → SMM → New Platform)
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-4 gap-2.5">
+                        {customPlatforms.map((plat) => {
+                          const isActive = selectedPlatform === plat.id;
+                          return (
+                            <button
+                              key={plat.id}
+                              type="button"
+                              onClick={() => handleSelectPlatform(plat.id)}
+                              className={`p-2.5 rounded-[18px] flex flex-col items-center justify-center gap-1.5 transition-all duration-200 active:scale-92 cursor-pointer border ${
+                                isActive
+                                  ? 'bg-gradient-to-br from-[#4338CA] to-[#0EA5E9] border-indigo-400 text-white shadow-[0_10px_22px_-6px_rgba(79,70,229,0.65)] scale-[1.03]'
+                                  : 'bg-white border-indigo-100/90 text-slate-800 shadow-[0_6px_16px_-8px_rgba(79,70,229,0.16)]'
+                              }`}
+                            >
+                              <PlatformBadgeIcon platform={plat.id} logoUrl={plat.logoUrl} size={28} active={isActive} />
+                              <span className="text-[10px] font-black truncate max-w-full leading-tight">
+                                {plat.name}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-5 gap-2.5">
+                    {PLATFORMS.map((plat) => {
+                      const isActive = selectedPlatform === plat.id;
+                      return (
+                        <button
+                          key={plat.id}
+                          type="button"
+                          onClick={() => {
+                            if (plat.id === 'others') {
+                              setShowCustomPlatforms(true);
+                              if (customPlatforms.length > 0) {
+                                handleSelectPlatform(customPlatforms[0].id);
+                              } else {
+                                handleSelectPlatform('others');
+                              }
+                            } else {
+                              handleSelectPlatform(plat.id);
+                            }
+                          }}
+                          title={plat.name}
+                          className={`aspect-square rounded-[18px] flex items-center justify-center transition-all duration-200 active:scale-92 cursor-pointer border ${
+                            isActive
+                              ? 'bg-gradient-to-br from-[#4338CA] to-[#0EA5E9] border-indigo-400 shadow-[0_10px_22px_-6px_rgba(79,70,229,0.65)] scale-[1.03]'
+                              : 'bg-white border-indigo-100/90 shadow-[0_6px_16px_-8px_rgba(79,70,229,0.16)] hover:border-indigo-200'
+                          }`}
+                        >
+                          <PlatformBadgeIcon platform={plat.id} size={28} active={isActive} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </section>
 
               {/* 3. QUICK SEARCH BY SERVICE ID / NAME */}

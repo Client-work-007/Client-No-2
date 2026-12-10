@@ -20,6 +20,8 @@ import {
   Lock,
   Users,
   Megaphone,
+  Image as ImageIcon,
+  AlertTriangle,
 } from 'lucide-react';
 import { BRAND_NAME, PLATFORMS, PREMIUM_PLATFORMS } from '../data/smmData';
 import { PlatformBadgeIcon } from './PlatformIcons';
@@ -27,6 +29,9 @@ import { AdminUsersView, AdminBroadcastView } from './AdminExtras';
 
 export default function AdminPanel({
   categories,
+  customPlatforms = [],
+  onSaveCustomPlatformApi,
+  onDeleteCustomPlatformApi,
   onSaveCategoryApi,
   onDeleteCategoryApi,
   onSaveServiceApi,
@@ -49,6 +54,8 @@ export default function AdminPanel({
   depositChannelId,
   onSaveChannels,
   totalUsers = 0,
+  supabaseReady = true,
+  supabaseError = '',
   adminHeaders,
   onReloadOverview,
   onExitAdmin,
@@ -57,6 +64,9 @@ export default function AdminPanel({
   const [activePlatformId, setActivePlatformId] = useState(null);
   const [platformFilter, setPlatformFilter] = useState('categories');
   const [serviceCatFilter, setServiceCatFilter] = useState('all');
+  const [depositStatusFilter, setDepositStatusFilter] = useState('all');
+  const [orderStatusFilter, setOrderStatusFilter] = useState('all');
+  const [customPlatModal, setCustomPlatModal] = useState(null); // null | { name, logoUrl }
   const [adminToast, setAdminToast] = useState(null);
   const [savingItem, setSavingItem] = useState(false);
 
@@ -116,7 +126,10 @@ export default function AdminPanel({
     .filter((o) => o.status !== 'Cancelled')
     .reduce((acc, o) => acc + (Number(o.chargeBdt) || 0), 0);
 
-  const platformList = PLATFORMS.filter((p) => p.id !== 'all');
+  const platformList = [
+    ...PLATFORMS.filter((p) => p.id !== 'all'),
+    ...(customPlatforms || []),
+  ];
   const activePlatformObj = platformList.find((p) => p.id === activePlatformId) || null;
   const platformCategories = activePlatformId
     ? categories.filter((c) => c.platform === activePlatformId)
@@ -190,6 +203,45 @@ export default function AdminPanel({
       showAdminToast('error', `❌ ${err?.message || 'ডিলিট ব্যর্থ হয়েছে!'}`);
     }
   };
+
+  const handleSaveCustomPlatform = async (e) => {
+    e.preventDefault();
+    if (savingItem) return;
+    if (!customPlatModal?.name?.trim()) {
+      showAdminToast('error', 'প্ল্যাটফর্মের নাম লিখুন!');
+      return;
+    }
+    setSavingItem(true);
+    try {
+      await onSaveCustomPlatformApi?.({
+        name: customPlatModal.name.trim(),
+        logoUrl: String(customPlatModal.logoUrl || '').trim(),
+      });
+      setCustomPlatModal(null);
+      showAdminToast('success', '✅ নতুন প্ল্যাটফর্ম তৈরি হয়েছে!');
+    } catch (err) {
+      showAdminToast('error', `❌ ${err?.message || 'প্ল্যাটফর্ম তৈরি ব্যর্থ হয়েছে!'}`);
+    } finally {
+      setSavingItem(false);
+    }
+  };
+
+  const handleDeleteCustomPlatform = async (platId) => {
+    try {
+      await onDeleteCustomPlatformApi?.(platId);
+      if (activePlatformId === platId) setActivePlatformId(null);
+      showAdminToast('success', '🗑️ কাস্টম প্ল্যাটফর্ম ডিলিট করা হয়েছে।');
+    } catch (err) {
+      showAdminToast('error', `❌ ${err?.message || 'ডিলিট ব্যর্থ হয়েছে!'}`);
+    }
+  };
+
+  const filteredDeposits = deposits.filter(
+    (d) => depositStatusFilter === 'all' || d.status === depositStatusFilter
+  );
+  const filteredAdminOrders = orders.filter(
+    (o) => orderStatusFilter === 'all' || o.status === orderStatusFilter
+  );
 
   const handleSavePremiumProduct = async (e) => {
     e.preventDefault();
@@ -285,6 +337,18 @@ export default function AdminPanel({
           {/* 1. OVERVIEW TAB */}
           {adminTab === 'overview' && (
             <>
+              {!supabaseReady && (
+                <div className="rounded-[20px] bg-rose-50 border-2 border-rose-300 p-3.5 text-rose-800 space-y-1">
+                  <p className="text-[12px] font-black flex items-center gap-1.5">
+                    <AlertTriangle size={15} className="shrink-0" />
+                    Supabase ডাটাবেজ কানেক্ট হয়নি! (রিস্টার্টে ডেটা রিসেট হবে)
+                  </p>
+                  <p className="text-[10.5px] font-semibold leading-relaxed">
+                    কারণ: {supabaseError || 'SUPABASE_URL / SUPABASE_SECRET_KEY অথবা ronuk_docs টেবিল তৈরি হয়নি।'}
+                  </p>
+                </div>
+              )}
+
               {/* Clickable Total Users & Broadcast Action Cards */}
               <div className="grid grid-cols-2 gap-2.5">
                 <button
@@ -502,29 +566,45 @@ export default function AdminPanel({
                       যেকোনো প্ল্যাটফর্মে ক্লিক করে Category ও Service ম্যানেজ করুন
                     </p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-[10.5px] font-black">
-                    {platformList.length} Platforms
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCustomPlatModal({ name: '', logoUrl: '' })}
+                    className="h-9 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-[11px] font-black flex items-center gap-1 shadow-sm active:scale-95 transition cursor-pointer shrink-0"
+                  >
+                    <Plus size={14} /> New Platform
+                  </button>
                 </div>
 
-                {/* Clean Serial Grid of Social Media Platforms ONLY (No categories/services clutter) */}
+                {/* Clean Serial Grid of Social Media Platforms ONLY (Default + Custom) */}
                 <div className="grid grid-cols-2 gap-2.5">
                   {platformList.map((p) => {
                     const pCats = categories.filter((c) => c.platform === p.id);
                     const pSrvs = pCats.reduce((acc, c) => acc + (c.services?.length || 0), 0);
                     return (
-                      <button
+                      <div
                         key={p.id}
-                        type="button"
                         onClick={() => {
                           setActivePlatformId(p.id);
                           setPlatformFilter('categories');
                           setServiceCatFilter('all');
                         }}
-                        className="rounded-[22px] bg-white border border-indigo-100 p-4 shadow-xs flex flex-col items-center text-center gap-2 hover:border-indigo-400 active:scale-95 transition cursor-pointer"
+                        className="relative rounded-[22px] bg-white border border-indigo-100 p-4 shadow-xs flex flex-col items-center text-center gap-2 hover:border-indigo-400 active:scale-95 transition cursor-pointer"
                       >
+                        {p.isCustom && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteCustomPlatform(p.id);
+                            }}
+                            aria-label="Delete Custom Platform"
+                            className="absolute top-2 right-2 w-6 h-6 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 size={11} />
+                          </button>
+                        )}
                         <div className="w-13 h-13 rounded-2xl bg-indigo-50/75 flex items-center justify-center">
-                          <PlatformBadgeIcon platform={p.id} size={32} />
+                          <PlatformBadgeIcon platform={p.id} logoUrl={p.logoUrl} size={32} />
                         </div>
                         <p className="text-[13.5px] font-black text-slate-900 leading-tight">{p.name}</p>
                         <div className="flex items-center gap-1.5 text-[10px] font-extrabold">
@@ -535,7 +615,7 @@ export default function AdminPanel({
                             {pSrvs} Srv
                           </span>
                         </div>
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -552,7 +632,7 @@ export default function AdminPanel({
                     <ArrowLeft size={17} />
                   </button>
                   <div className="w-10 h-10 rounded-2xl bg-white border border-indigo-100 flex items-center justify-center shadow-xs shrink-0">
-                    <PlatformBadgeIcon platform={activePlatformId} size={26} />
+                    <PlatformBadgeIcon platform={activePlatformId} logoUrl={activePlatformObj?.logoUrl} size={26} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <h3 className="text-[15.5px] font-black text-slate-900 truncate">
@@ -771,13 +851,36 @@ export default function AdminPanel({
             )
           )}
 
-          {/* 3. DEPOSITS APPROVAL TAB */}
+          {/* 3. DEPOSITS APPROVAL TAB WITH STATUS FILTERS */}
           {adminTab === 'deposits' && (
             <div className="space-y-3">
               <h3 className="text-[14px] font-black text-slate-900">
-                Manual Deposit Approvals ({pendingDeposits.length} Pending)
+                Deposit Requests ({deposits.length})
               </h3>
-              {deposits.map((dep) => (
+              <div className="grid grid-cols-4 gap-1.5">
+                {[
+                  { k: 'all', l: `All (${deposits.length})`, act: 'bg-indigo-600 text-white border-indigo-600' },
+                  { k: 'Pending', l: `Pending (${deposits.filter((d) => d.status === 'Pending').length})`, act: 'bg-amber-500 text-white border-amber-500' },
+                  { k: 'Approved', l: `Accepted (${deposits.filter((d) => d.status === 'Approved').length})`, act: 'bg-emerald-600 text-white border-emerald-600' },
+                  { k: 'Rejected', l: `Rejected (${deposits.filter((d) => d.status === 'Rejected').length})`, act: 'bg-rose-600 text-white border-rose-600' },
+                ].map((f) => (
+                  <button
+                    key={f.k}
+                    type="button"
+                    onClick={() => setDepositStatusFilter(f.k)}
+                    className={`h-9 rounded-xl text-[9.5px] font-black border transition cursor-pointer ${
+                      depositStatusFilter === f.k ? f.act : 'bg-white text-slate-600 border-indigo-100'
+                    }`}
+                  >
+                    {f.l}
+                  </button>
+                ))}
+              </div>
+              {filteredDeposits.length === 0 ? (
+                <div className="py-10 text-center bg-white rounded-[20px] border border-indigo-100 text-[12.5px] font-bold text-slate-400">
+                  এই ফিল্টারে কোনো ডিপোজিট নেই
+                </div>
+              ) : filteredDeposits.map((dep) => (
                 <div
                   key={dep.id}
                   className="rounded-[20px] bg-white border border-indigo-100 p-3.5 shadow-xs space-y-2.5"
@@ -933,13 +1036,37 @@ export default function AdminPanel({
             </div>
           )}
 
-          {/* 4. ORDERS CONTROL TAB */}
+          {/* 4. ORDERS CONTROL TAB WITH STATUS FILTERS */}
           {adminTab === 'orders' && (
             <div className="space-y-3">
               <h3 className="text-[14px] font-black text-slate-900">
                 All Incoming Orders ({orders.length})
               </h3>
-              {orders.map((ord) => {
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                {[
+                  { k: 'all', l: `All (${orders.length})`, act: 'bg-indigo-600 text-white border-indigo-600' },
+                  { k: 'Pending', l: `Pending (${orders.filter((o) => o.status === 'Pending').length})`, act: 'bg-amber-500 text-white border-amber-500' },
+                  { k: 'Processing', l: `Processing (${orders.filter((o) => o.status === 'Processing').length})`, act: 'bg-cyan-600 text-white border-cyan-600' },
+                  { k: 'Completed', l: `Accepted (${orders.filter((o) => o.status === 'Completed').length})`, act: 'bg-emerald-600 text-white border-emerald-600' },
+                  { k: 'Cancelled', l: `Rejected (${orders.filter((o) => o.status === 'Cancelled').length})`, act: 'bg-rose-600 text-white border-rose-600' },
+                ].map((f) => (
+                  <button
+                    key={f.k}
+                    type="button"
+                    onClick={() => setOrderStatusFilter(f.k)}
+                    className={`shrink-0 h-8 px-3 rounded-full text-[10.5px] font-black border transition cursor-pointer ${
+                      orderStatusFilter === f.k ? f.act : 'bg-white text-slate-600 border-indigo-100'
+                    }`}
+                  >
+                    {f.l}
+                  </button>
+                ))}
+              </div>
+              {filteredAdminOrders.length === 0 ? (
+                <div className="py-10 text-center bg-white rounded-[20px] border border-indigo-100 text-[12.5px] font-bold text-slate-400">
+                  এই ফিল্টারে কোনো অর্ডার নেই
+                </div>
+              ) : filteredAdminOrders.map((ord) => {
                 const isPremium = ord.orderType === 'premium';
                 const hasCreds = Boolean(ord.credentials && (ord.credentials.username || ord.credentials.password));
                 return (
@@ -1699,6 +1826,87 @@ export default function AdminPanel({
               >
                 <Send size={14} />
                 <span>{otpModal.saving ? 'Sending OTP...' : 'Send OTP to User'}</span>
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* ==================== CREATE CUSTOM PLATFORM MODAL ==================== */}
+        {customPlatModal && (
+          <div
+            onClick={() => setCustomPlatModal(null)}
+            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <form
+              onSubmit={handleSaveCustomPlatform}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[360px] rounded-[24px] bg-white p-5 shadow-2xl space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <h4 className="text-[15px] font-black text-slate-900">Create New Platform</h4>
+                <button type="button" onClick={() => setCustomPlatModal(null)} className="cursor-pointer">
+                  <X size={16} />
+                </button>
+              </div>
+              <div>
+                <label className="block text-[10.5px] font-extrabold text-slate-500 uppercase mb-1">
+                  Platform Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={customPlatModal.name}
+                  onChange={(e) => setCustomPlatModal({ ...customPlatModal, name: e.target.value })}
+                  placeholder="e.g. Snapchat, Threads, PUBG, Twitch"
+                  className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[12.5px] font-bold"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="block text-[10.5px] font-extrabold text-slate-500 uppercase">
+                  Platform Logo (Upload বা URL)
+                </label>
+                <div className="flex items-center gap-2">
+                  <label className="h-10 px-3 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-black flex items-center gap-1 cursor-pointer shrink-0">
+                    <ImageIcon size={13} /> Upload
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () =>
+                          setCustomPlatModal((prev) => ({ ...prev, logoUrl: String(reader.result || '') }));
+                        reader.readAsDataURL(file);
+                      }}
+                      className="hidden"
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    value={customPlatModal.logoUrl?.startsWith('data:') ? '' : (customPlatModal.logoUrl || '')}
+                    onChange={(e) => setCustomPlatModal({ ...customPlatModal, logoUrl: e.target.value })}
+                    placeholder="অথবা Logo URL..."
+                    className="flex-1 h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[11.5px] font-semibold min-w-0"
+                  />
+                </div>
+                {customPlatModal.logoUrl && (
+                  <div className="flex items-center gap-2.5 p-2 rounded-xl bg-indigo-50/60 border border-indigo-100">
+                    <img
+                      src={customPlatModal.logoUrl}
+                      alt="Logo preview"
+                      className="w-10 h-10 rounded-xl object-contain bg-white p-1"
+                    />
+                    <span className="text-[11px] font-bold text-indigo-700">Logo Ready ✓</span>
+                  </div>
+                )}
+              </div>
+              <button
+                type="submit"
+                disabled={savingItem}
+                className="w-full h-11 rounded-xl bg-indigo-600 text-white text-[13px] font-black cursor-pointer disabled:opacity-60"
+              >
+                {savingItem ? 'Creating...' : 'Create Platform'}
               </button>
             </form>
           </div>
