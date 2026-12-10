@@ -124,6 +124,7 @@ export default function App() {
   const [supabaseReady, setSupabaseReady] = useState(true);
   const [supabaseError, setSupabaseError] = useState('');
   const [isBanned, setIsBanned] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(!isSecretAdminRoute);
   const [cryptoRates, setCryptoRates] = useState({ usdtRateBdt: 125, gramRateBdt: 2.5, trustpayEnabled: false });
 
   const adminHeaders = () => (adminToken ? { Authorization: `Bearer ${adminToken}` } : {});
@@ -164,6 +165,8 @@ export default function App() {
       }
     } catch (_) {
       // Offline preview fallback keeps starter UI working
+    } finally {
+      setInitialLoading(false);
     }
   };
 
@@ -772,6 +775,46 @@ export default function App() {
         onReloadOverview={loadAdminOverview}
         onExitAdmin={handleAdminLogout}
       />
+    );
+  }
+
+  if (initialLoading) {
+    return (
+      <div className="min-h-screen w-full flex justify-center bg-gradient-to-b from-[#DFE7FF] via-[#ECF2FF] to-[#E3F0FF]">
+        <div
+          className="relative w-full max-w-[430px] min-h-screen flex flex-col items-center justify-center p-6 text-center overflow-hidden"
+          style={{
+            background: 'linear-gradient(155deg, #1E1B4B 0%, #312E81 45%, #0284C7 100%)',
+          }}
+        >
+          <div className="relative flex flex-col items-center gap-4">
+            <div className="relative">
+              <div className="absolute -inset-2 rounded-full bg-cyan-400/25 blur-xl animate-pulse" />
+              <div className="relative w-20 h-20 rounded-[26px] p-[3px] bg-gradient-to-br from-cyan-300 via-indigo-400 to-white/80 shadow-2xl">
+                <img
+                  src="/ronuk-logo.jpg"
+                  alt={BRAND_NAME}
+                  className="w-full h-full rounded-[23px] object-cover"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <h1 className="text-[20px] font-black tracking-wide text-white drop-shadow-sm">
+                {BRAND_NAME}
+              </h1>
+              <p className="text-[11.5px] font-bold text-cyan-100/90">
+                ডেটা লোড হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...
+              </p>
+            </div>
+
+            <div className="mt-1 flex items-center gap-2 px-4 py-2 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white text-[11.5px] font-extrabold">
+              <Loader2 size={15} className="animate-spin text-cyan-300" />
+              <span>Loading Panel...</span>
+            </div>
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -1479,90 +1522,85 @@ export default function App() {
               </form>
 
               {/* Order Success Popup Modal */}
-              <ModalPortal open={Boolean(orderSuccessModal)}>
-                {orderSuccessModal && (
+              {orderSuccessModal && (
+                <ModalPortal onClose={() => setOrderSuccessModal(null)}>
                   <div
-                    className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
-                    onClick={() => setOrderSuccessModal(null)}
+                    className="w-full max-w-[360px] rounded-[28px] bg-white border border-emerald-100 p-5 shadow-2xl space-y-4 text-center max-h-[88dvh] overflow-y-auto"
+                    onClick={(e) => e.stopPropagation()}
                   >
                     <div
-                      className="w-full max-w-[360px] rounded-[28px] bg-white border border-emerald-100 p-5 shadow-2xl space-y-4 text-center max-h-[88dvh] overflow-y-auto"
-                      onClick={(e) => e.stopPropagation()}
+                      className="w-16 h-16 mx-auto rounded-full flex items-center justify-center text-white shadow-lg"
+                      style={{ background: 'linear-gradient(135deg, #059669 0%, #10B981 55%, #0EA5E9 100%)' }}
                     >
-                      <div
-                        className="w-16 h-16 mx-auto rounded-full flex items-center justify-center text-white shadow-lg"
-                        style={{ background: 'linear-gradient(135deg, #059669 0%, #10B981 55%, #0EA5E9 100%)' }}
-                      >
-                        <CheckCircle2 size={32} strokeWidth={2.4} />
-                      </div>
+                      <CheckCircle2 size={32} strokeWidth={2.4} />
+                    </div>
 
-                      <div className="space-y-1">
-                        <span className="inline-block px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10.5px] font-black uppercase tracking-wider">
-                          ORDER CONFIRMED
+                    <div className="space-y-1">
+                      <span className="inline-block px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10.5px] font-black uppercase tracking-wider">
+                        ORDER CONFIRMED
+                      </span>
+                      <h3 className="text-[17px] font-black text-slate-900">
+                        অর্ডার সফলভাবে সাবমিট হয়েছে!
+                      </h3>
+                      <p className="text-[11.5px] font-medium text-slate-500 leading-relaxed">
+                        আপনার অর্ডারটি প্রসেসিংয়ে পাঠানো হয়েছে। Orders ট্যাব থেকে লাইভ স্ট্যাটাস দেখতে পারবেন।
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl bg-[#F4F7FF] border border-indigo-100 p-3.5 text-left space-y-2 text-[11.5px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-500 font-bold">Order ID:</span>
+                        <span className="font-mono font-black text-indigo-700">{orderSuccessModal.id}</span>
+                      </div>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-slate-500 font-bold shrink-0">সার্ভিস:</span>
+                        <span className="font-extrabold text-slate-900 text-right line-clamp-2">
+                          {orderSuccessModal.serviceName}
                         </span>
-                        <h3 className="text-[17px] font-black text-slate-900">
-                          অর্ডার সফলভাবে সাবমিট হয়েছে!
-                        </h3>
-                        <p className="text-[11.5px] font-medium text-slate-500 leading-relaxed">
-                          আপনার অর্ডারটি প্রসেসিংয়ে পাঠানো হয়েছে। Orders ট্যাব থেকে লাইভ স্ট্যাটাস দেখতে পারবেন।
-                        </p>
                       </div>
-
-                      <div className="rounded-2xl bg-[#F4F7FF] border border-indigo-100 p-3.5 text-left space-y-2 text-[11.5px]">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-slate-500 font-bold">Order ID:</span>
-                          <span className="font-mono font-black text-indigo-700">{orderSuccessModal.id}</span>
-                        </div>
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-slate-500 font-bold shrink-0">সার্ভিস:</span>
-                          <span className="font-extrabold text-slate-900 text-right line-clamp-2">
-                            {orderSuccessModal.serviceName}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-slate-500 font-bold">পরিমাণ (Qty):</span>
-                          <span className="font-black text-slate-900 tabular-nums">
-                            {Number(orderSuccessModal.quantity).toLocaleString()}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-slate-500 font-bold">মোট চার্জ:</span>
-                          <span className="font-black text-rose-600 tabular-nums">
-                            {formatPrice(orderSuccessModal.chargeBdt)}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-indigo-100">
-                          <span className="text-slate-500 font-bold">অবশিষ্ট ব্যালেন্স:</span>
-                          <span className="font-black text-emerald-600 tabular-nums">
-                            {formatPrice(orderSuccessModal.newBalanceBdt)}
-                          </span>
-                        </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-500 font-bold">পরিমাণ (Qty):</span>
+                        <span className="font-black text-slate-900 tabular-nums">
+                          {Number(orderSuccessModal.quantity).toLocaleString()}
+                        </span>
                       </div>
-
-                      <div className="grid grid-cols-2 gap-2.5 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOrderSuccessModal(null);
-                            setActiveTab('orders');
-                          }}
-                          className="h-11 rounded-2xl text-white font-black text-[12px] cursor-pointer active:scale-95 transition"
-                          style={{ background: 'linear-gradient(100deg, #4338CA 0%, #0EA5E9 100%)' }}
-                        >
-                          অর্ডার দেখুন
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setOrderSuccessModal(null)}
-                          className="h-11 rounded-2xl bg-slate-100 text-slate-700 font-black text-[12px] cursor-pointer active:scale-95 transition"
-                        >
-                          ঠিক আছে
-                        </button>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-500 font-bold">মোট চার্জ:</span>
+                        <span className="font-black text-rose-600 tabular-nums">
+                          {formatPrice(orderSuccessModal.chargeBdt)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-indigo-100">
+                        <span className="text-slate-500 font-bold">অবশিষ্ট ব্যালেন্স:</span>
+                        <span className="font-black text-emerald-600 tabular-nums">
+                          {formatPrice(orderSuccessModal.newBalanceBdt)}
+                        </span>
                       </div>
                     </div>
+
+                    <div className="grid grid-cols-2 gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOrderSuccessModal(null);
+                          setActiveTab('orders');
+                        }}
+                        className="h-11 rounded-2xl text-white font-black text-[12px] cursor-pointer active:scale-95 transition"
+                        style={{ background: 'linear-gradient(100deg, #4338CA 0%, #0EA5E9 100%)' }}
+                      >
+                        অর্ডার দেখুন
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOrderSuccessModal(null)}
+                        className="h-11 rounded-2xl bg-slate-100 text-slate-700 font-black text-[12px] cursor-pointer active:scale-95 transition"
+                      >
+                        ঠিক আছে
+                      </button>
+                    </div>
                   </div>
-                )}
-              </ModalPortal>
+                </ModalPortal>
+              )}
             </>
           )}
 

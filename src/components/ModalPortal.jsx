@@ -1,16 +1,17 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 
-export default function ModalPortal({ children, onClose }) {
+export default function ModalPortal({ children, onClose, open = true }) {
   useEffect(() => {
+    if (!open) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prevOverflow;
     };
-  }, []);
+  }, [open]);
 
-  if (typeof document === 'undefined') return null;
+  if (!open || typeof document === 'undefined') return null;
 
   return createPortal(
     <div

@@ -750,49 +750,44 @@ export default function AdminPanel({
                 )}
 
                 {/* Confirm Delete Platform Modal */}
-                <ModalPortal open={Boolean(deletePlatModal)}>
-                  {deletePlatModal && (
+                {deletePlatModal && (
+                  <ModalPortal onClose={() => !deletingPlat && setDeletePlatModal(null)}>
                     <div
-                      className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
-                      onClick={() => !deletingPlat && setDeletePlatModal(null)}
+                      className="w-full max-w-[340px] rounded-[26px] bg-white border border-rose-100 p-5 shadow-2xl space-y-4 text-center"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      <div
-                        className="w-full max-w-[340px] rounded-[26px] bg-white border border-rose-100 p-5 shadow-2xl space-y-4 text-center"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
-                          <Trash2 size={24} />
-                        </div>
-                        <div className="space-y-1">
-                          <h4 className="text-[16px] font-black text-slate-900">
-                            প্ল্যাটফর্ম ডিলিট করবেন?
-                          </h4>
-                          <p className="text-[12px] font-semibold text-slate-500 leading-relaxed">
-                            <b className="text-slate-900">{deletePlatModal.name}</b> প্ল্যাটফর্মটি ইউজার ও অ্যাডমিন প্যানেল থেকে মুছে ফেলা হবে।
-                          </p>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2.5">
-                          <button
-                            type="button"
-                            disabled={deletingPlat}
-                            onClick={() => setDeletePlatModal(null)}
-                            className="h-11 rounded-2xl bg-slate-100 text-slate-700 text-[12px] font-black cursor-pointer disabled:opacity-60"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            disabled={deletingPlat}
-                            onClick={() => handleDeleteCustomPlatform(deletePlatModal)}
-                            className="h-11 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-[12px] font-black cursor-pointer disabled:opacity-60"
-                          >
-                            {deletingPlat ? 'Deleting...' : 'হ্যাঁ, Delete করুন'}
-                          </button>
-                        </div>
+                      <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
+                        <Trash2 size={24} />
+                      </div>
+                      <div className="space-y-1">
+                        <h4 className="text-[16px] font-black text-slate-900">
+                          প্ল্যাটফর্ম ডিলিট করবেন?
+                        </h4>
+                        <p className="text-[12px] font-semibold text-slate-500 leading-relaxed">
+                          <b className="text-slate-900">{deletePlatModal.name}</b> প্ল্যাটফর্মটি ইউজার ও অ্যাডমিন প্যানেল থেকে মুছে ফেলা হবে।
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          disabled={deletingPlat}
+                          onClick={() => setDeletePlatModal(null)}
+                          className="h-11 rounded-2xl bg-slate-100 text-slate-700 text-[12px] font-black cursor-pointer disabled:opacity-60"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingPlat}
+                          onClick={() => handleDeleteCustomPlatform(deletePlatModal)}
+                          className="h-11 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-[12px] font-black cursor-pointer disabled:opacity-60"
+                        >
+                          {deletingPlat ? 'Deleting...' : 'হ্যাঁ, Delete করুন'}
+                        </button>
                       </div>
                     </div>
-                  )}
-                </ModalPortal>
+                  </ModalPortal>
+                )}
               </div>
             ) : (
               <div className="space-y-3.5 pb-16">
