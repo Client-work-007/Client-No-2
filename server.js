@@ -36,18 +36,36 @@ const TOKEN_SIGN_SECRET = crypto
   .update(`${BOT_TOKEN || 'ronuk'}:${ADMIN_PASSWORD}:vault_v1`)
   .digest('hex');
 
+function safeEqualStr(a, b) {
+  const bufA = Buffer.from(String(a || ''), 'utf8');
+  const bufB = Buffer.from(String(b || ''), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+const revokedAdminTokens = new Set();
+const adminLoginAttempts = new Map(); // ip -> { count, resetAt }
+
+function getClientIp(req) {
+  return String(req.headers['x-forwarded-for'] || req.ip || 'unknown').split(',')[0].trim();
+}
+
 function signAdminToken(username) {
-  const payload = Buffer.from(JSON.stringify({ u: username, exp: Date.now() + 7 * 24 * 3600 * 1000 })).toString('base64url');
+  const payload = Buffer.from(
+    JSON.stringify({ u: username, jti: crypto.randomBytes(8).toString('hex'), exp: Date.now() + 7 * 24 * 3600 * 1000 })
+  ).toString('base64url');
   const sig = crypto.createHmac('sha256', TOKEN_SIGN_SECRET).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
 
 function verifyAdminToken(token) {
   try {
-    const [payload, sig] = String(token || '').split('.');
+    const raw = String(token || '').trim();
+    if (!raw || revokedAdminTokens.has(raw)) return false;
+    const [payload, sig] = raw.split('.');
     if (!payload || !sig) return false;
     const expected = crypto.createHmac('sha256', TOKEN_SIGN_SECRET).update(payload).digest('base64url');
-    if (sig !== expected) return false;
+    if (!safeEqualStr(sig, expected)) return false;
     const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     return Boolean(parsed && parsed.exp > Date.now());
   } catch (_) {
@@ -56,11 +74,14 @@ function verifyAdminToken(token) {
 }
 
 function requireAdminAuth(req, res, next) {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('Referrer-Policy', 'no-referrer');
   const auth = String(req.headers.authorization || '');
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   if (!verifyAdminToken(token)) {
     return res.status(401).json({ error: 'Unauthorized — Admin login required' });
   }
+  req.adminToken = token;
   return next();
 }
 
@@ -839,6 +860,12 @@ async function updateOrderStatusById(orderId, nextStatus) {
 
 // ==================== EXPRESS API ====================
 const app = express();
+app.set('trust proxy', 1);
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  next();
+});
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
@@ -1447,15 +1474,35 @@ app.post('/api/trustpay/withdraw', async (req, res) => {
 
 // ==================== SECURE ADMIN AUTH & APIs ====================
 app.post('/api/admin/login', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const ip = getClientIp(req);
+  const now = Date.now();
+  const rec = adminLoginAttempts.get(ip);
+  if (rec && rec.resetAt > now && rec.count >= 5) {
+    const waitMin = Math.max(1, Math.ceil((rec.resetAt - now) / 60000));
+    return res.status(429).json({
+      error: `অনেকবার ভুল চেষ্টা হয়েছে! ${waitMin} মিনিট পর আবার চেষ্টা করুন।`,
+    });
+  }
+
   const username = String(req.body?.username || '').trim();
   const password = String(req.body?.password || '').trim();
-  if (username === ADMIN_USERNAME && password === ADMIN_PASSWORD) {
+  if (safeEqualStr(username, ADMIN_USERNAME) && safeEqualStr(password, ADMIN_PASSWORD)) {
+    adminLoginAttempts.delete(ip);
     return res.json({ success: true, token: signAdminToken(username), username });
   }
-  return res.status(401).json({ error: 'ভুল ইউজারনেম অথবা পাসওয়ার্ড!' });
+
+  const nextCount = rec && rec.resetAt > now ? rec.count + 1 : 1;
+  adminLoginAttempts.set(ip, { count: nextCount, resetAt: now + 15 * 60 * 1000 });
+  return res.status(401).json({ error: `ভুল ইউজারনেম অথবা পাসওয়ার্ড! (${Math.max(0, 5 - nextCount)} বার বাকি)` });
 });
 
 app.use('/api/admin', requireAdminAuth);
+
+app.post('/api/admin/logout', (req, res) => {
+  if (req.adminToken) revokedAdminTokens.add(req.adminToken);
+  return res.json({ success: true });
+});
 
 app.get('/api/admin/overview', (req, res) => {
   const settings = getSettings();

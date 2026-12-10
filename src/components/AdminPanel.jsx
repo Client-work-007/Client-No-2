@@ -246,8 +246,14 @@ export default function AdminPanel({
   const handleSavePremiumProduct = async (e) => {
     e.preventDefault();
     if (!premModal?.data?.title?.trim()) return;
-    await onSavePremiumProductApi(premModal.mode, premModal.data);
-    setPremModal(null);
+    try {
+      await onSavePremiumProductApi(premModal.mode, premModal.data);
+      const isAdd = premModal.mode === 'add';
+      setPremModal(null);
+      showAdminToast('success', isAdd ? '✅ নতুন প্রিমিয়াম সার্ভিস যোগ হয়েছে!' : '✅ প্রিমিয়াম সার্ভিস আপডেট হয়েছে!');
+    } catch (err) {
+      showAdminToast('error', `❌ ${err?.message || 'সেভ ব্যর্থ হয়েছে!'}`);
+    }
   };
 
   const handleSubmitDeliver = async (e) => {
@@ -263,7 +269,9 @@ export default function AdminPanel({
         note: deliverModal.note.trim(),
       });
       setDeliverModal(null);
-    } catch (_) {
+      showAdminToast('success', '✅ Account Credentials ইউজারকে পাঠানো হয়েছে!');
+    } catch (err) {
+      showAdminToast('error', `❌ ${err?.message || 'ডেলিভারি ব্যর্থ হয়েছে!'}`);
       setDeliverModal((prev) => (prev ? { ...prev, saving: false } : null));
     }
   };
@@ -275,7 +283,9 @@ export default function AdminPanel({
     try {
       await onSendOrderOtp(otpModal.order.id, otpModal.otp.trim());
       setOtpModal(null);
-    } catch (_) {
+      showAdminToast('success', '🔐 Login OTP ইউজারকে পাঠানো হয়েছে!');
+    } catch (err) {
+      showAdminToast('error', `❌ ${err?.message || 'OTP পাঠাতে সমস্যা হয়েছে!'}`);
       setOtpModal((prev) => (prev ? { ...prev, saving: false } : null));
     }
   };
@@ -1319,7 +1329,7 @@ export default function AdminPanel({
                   }
                   className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[12.5px] font-bold"
                 >
-                  {PLATFORMS.filter((p) => p.id !== 'all').map((p) => (
+                  {platformList.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                     </option>

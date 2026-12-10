@@ -598,6 +598,9 @@ export default function App() {
   };
 
   const handleAdminLogout = () => {
+    if (adminToken) {
+      fetch('/api/admin/logout', { method: 'POST', headers: adminHeaders() }).catch(() => {});
+    }
     sessionStorage.removeItem('rnk_admin_token');
     setAdminToken('');
   };
