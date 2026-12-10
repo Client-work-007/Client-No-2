@@ -45,6 +45,50 @@ function safeEqualStr(a, b) {
 
 const revokedAdminTokens = new Set();
 const adminLoginAttempts = new Map(); // ip -> { count, resetAt }
+const pendingAdminOtps = new Map(); // challengeId -> { username, otp, expiresAt, attempts, ip }
+const DEFAULT_ADMIN_OTP_TG_ID = String(process.env.ADMIN_OTP_TG_ID || '8799135330').trim();
+
+function maskTelegramId(tgId) {
+  const s = String(tgId || '').trim();
+  if (s.length <= 5) return '***';
+  return `${s.slice(0, 3)}***${s.slice(-3)}`;
+}
+
+function normalizeForceJoinChannel(raw, idx = 0) {
+  const title = String(raw?.title || '').trim() || `Channel ${idx + 1}`;
+  let url = String(raw?.url || '').trim();
+  let chatId = String(raw?.chatId || '').trim();
+
+  if (url && !/^https?:\/\//i.test(url)) {
+    if (url.startsWith('@')) {
+      if (!chatId) chatId = url;
+      url = `https://t.me/${url.slice(1)}`;
+    } else if (/^t\.me\//i.test(url)) {
+      url = `https://${url}`;
+    } else if (/^[a-zA-Z0-9_]{4,}$/.test(url)) {
+      if (!chatId) chatId = `@${url}`;
+      url = `https://t.me/${url}`;
+    }
+  }
+
+  if (!chatId && url) {
+    const m = url.match(/t\.me\/([a-zA-Z0-9_]{4,})(?:\/|$|\?)/i);
+    if (m && m[1] && !m[1].startsWith('+') && m[1].toLowerCase() !== 'joinchat') {
+      chatId = `@${m[1]}`;
+    }
+  }
+
+  if (chatId && !chatId.startsWith('@') && !/^-?\d+$/.test(chatId)) {
+    chatId = `@${chatId}`;
+  }
+
+  return {
+    id: String(raw?.id || `fjc-${Date.now()}-${idx}`),
+    title,
+    url,
+    chatId,
+  };
+}
 
 function getClientIp(req) {
   return String(req.headers['x-forwarded-for'] || req.ip || 'unknown').split(',')[0].trim();
@@ -381,6 +425,7 @@ async function initStore() {
   const liveUsdtRate = Number(existingSettings.usdtRateBdt) > 0 ? Number(existingSettings.usdtRateBdt) : USDT_RATE_BDT;
   const liveGramRate = Number(existingSettings.gramRateBdt) > 0 ? Number(existingSettings.gramRateBdt) : GRAM_RATE_BDT;
   const mergedSettings = {
+    ...existingSettings,
     paymentMethods: Array.isArray(existingSettings.paymentMethods) && existingSettings.paymentMethods.length > 0
       ? existingSettings.paymentMethods
       : DEFAULT_PAYMENT_METHODS,
@@ -388,18 +433,79 @@ async function initStore() {
     depositChannelId: String(existingSettings.depositChannelId || process.env.DEPOSIT_CHANNEL_ID || '').trim(),
     usdtRateBdt: liveUsdtRate,
     gramRateBdt: liveGramRate,
+    hiddenPlatforms: Array.isArray(existingSettings.hiddenPlatforms) ? existingSettings.hiddenPlatforms : [],
+    forceJoinChannels: Array.isArray(existingSettings.forceJoinChannels) ? existingSettings.forceJoinChannels : [],
+    adminOtpTelegramId: String(existingSettings.adminOtpTelegramId || DEFAULT_ADMIN_OTP_TG_ID).trim() || DEFAULT_ADMIN_OTP_TG_ID,
     seededTiktokCoins: true,
   };
   await dbSet('settings', 'main', mergedSettings);
 }
 
 function getSettings() {
-  return memStore.settings.get('main') || {
+  const s = memStore.settings.get('main');
+  if (s) {
+    return {
+      ...s,
+      hiddenPlatforms: Array.isArray(s.hiddenPlatforms) ? s.hiddenPlatforms : [],
+      forceJoinChannels: Array.isArray(s.forceJoinChannels) ? s.forceJoinChannels : [],
+      adminOtpTelegramId: String(s.adminOtpTelegramId || DEFAULT_ADMIN_OTP_TG_ID).trim() || DEFAULT_ADMIN_OTP_TG_ID,
+    };
+  }
+  return {
     paymentMethods: DEFAULT_PAYMENT_METHODS,
     orderChannelId: String(process.env.ORDER_CHANNEL_ID || '').trim(),
     depositChannelId: String(process.env.DEPOSIT_CHANNEL_ID || '').trim(),
     usdtRateBdt: USDT_RATE_BDT,
     gramRateBdt: GRAM_RATE_BDT,
+    hiddenPlatforms: [],
+    forceJoinChannels: [],
+    adminOtpTelegramId: DEFAULT_ADMIN_OTP_TG_ID,
+  };
+}
+
+async function checkUserForceJoin(userId) {
+  const settings = getSettings();
+  const configured = (settings.forceJoinChannels || []).filter((c) => c && c.url);
+  if (configured.length === 0) {
+    return { required: false, allJoined: true, channels: [] };
+  }
+  const uidStr = String(userId || '').trim();
+  if (!bot || !/^\d+$/.test(uidStr)) {
+    // Non-Telegram preview or bot offline: return channel list as unjoined only if TG user ID is numeric
+    return {
+      required: false,
+      allJoined: true,
+      channels: configured.map((c) => ({ id: c.id, title: c.title, url: c.url, joined: true })),
+    };
+  }
+
+  const results = await Promise.all(
+    configured.map(async (ch) => {
+      const targetChat = String(ch.chatId || '').trim();
+      if (!targetChat) {
+        return { id: ch.id, title: ch.title, url: ch.url, joined: false };
+      }
+      try {
+        const member = await bot.getChatMember(targetChat, Number(uidStr));
+        const st = String(member?.status || '').toLowerCase();
+        const isJoined =
+          st === 'creator' ||
+          st === 'administrator' ||
+          st === 'member' ||
+          (st === 'restricted' && member?.is_member !== false);
+        return { id: ch.id, title: ch.title, url: ch.url, joined: isJoined };
+      } catch (err) {
+        console.warn(`[ForceJoin] getChatMember failed for ${targetChat}:`, err?.message || err);
+        return { id: ch.id, title: ch.title, url: ch.url, joined: false };
+      }
+    })
+  );
+
+  const allJoined = results.every((r) => r.joined);
+  return {
+    required: !allJoined,
+    allJoined,
+    channels: results,
   };
 }
 
@@ -985,6 +1091,8 @@ app.get('/api/bootstrap', async (req, res) => {
       commissionLogs,
     };
 
+    const forceJoin = await checkUserForceJoin(userId);
+
     res.json({
       success: true,
       user,
@@ -995,11 +1103,10 @@ app.get('/api/bootstrap', async (req, res) => {
       orders: userOrders,
       deposits: userDeposits,
       paymentMethods: settings.paymentMethods,
-      orderChannelId: settings.orderChannelId,
-      depositChannelId: settings.depositChannelId,
       leaderboard,
       botStats,
       referralData,
+      forceJoin,
       cryptoRates: {
         ...getLiveRates(),
         trustpayEnabled: Boolean(TRUSTPAY_API_KEY),
@@ -1007,6 +1114,16 @@ app.get('/api/bootstrap', async (req, res) => {
     });
   } catch (e) {
     res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/force-join/verify', async (req, res) => {
+  try {
+    const uid = String(req.body?.userId || '').trim();
+    const result = await checkUserForceJoin(uid);
+    return res.json({ success: true, ...result });
+  } catch (e) {
+    return res.status(500).json({ error: 'চ্যানেল ভেরিফাই করতে সমস্যা হয়েছে।' });
   }
 });
 
@@ -1524,8 +1641,8 @@ app.post('/api/trustpay/withdraw', async (req, res) => {
   }
 });
 
-// ==================== SECURE ADMIN AUTH & APIs ====================
-app.post('/api/admin/login', (req, res) => {
+// ==================== SECURE ADMIN AUTH & 2FA TELEGRAM OTP ====================
+app.post('/api/admin/login', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const ip = getClientIp(req);
   const now = Date.now();
@@ -1539,14 +1656,100 @@ app.post('/api/admin/login', (req, res) => {
 
   const username = String(req.body?.username || '').trim();
   const password = String(req.body?.password || '').trim();
-  if (safeEqualStr(username, ADMIN_USERNAME) && safeEqualStr(password, ADMIN_PASSWORD)) {
-    adminLoginAttempts.delete(ip);
-    return res.json({ success: true, token: signAdminToken(username), username });
+  if (!safeEqualStr(username, ADMIN_USERNAME) || !safeEqualStr(password, ADMIN_PASSWORD)) {
+    const nextCount = rec && rec.resetAt > now ? rec.count + 1 : 1;
+    adminLoginAttempts.set(ip, { count: nextCount, resetAt: now + 15 * 60 * 1000 });
+    return res.status(401).json({ error: `ভুল ইউজারনেম অথবা পাসওয়ার্ড! (${Math.max(0, 5 - nextCount)} বার বাকি)` });
   }
 
-  const nextCount = rec && rec.resetAt > now ? rec.count + 1 : 1;
-  adminLoginAttempts.set(ip, { count: nextCount, resetAt: now + 15 * 60 * 1000 });
-  return res.status(401).json({ error: `ভুল ইউজারনেম অথবা পাসওয়ার্ড! (${Math.max(0, 5 - nextCount)} বার বাকি)` });
+  adminLoginAttempts.delete(ip);
+
+  const settings = getSettings();
+  const otpTgId = String(settings.adminOtpTelegramId || DEFAULT_ADMIN_OTP_TG_ID).trim();
+
+  if (!bot) {
+    return res.status(503).json({
+      error: 'Telegram Bot চালু নেই, তাই 6-digit OTP পাঠানো যাচ্ছে না। BOT_TOKEN চেক করুন।',
+    });
+  }
+  if (!/^\d{5,15}$/.test(otpTgId)) {
+    return res.status(500).json({ error: 'Admin OTP Telegram ID সঠিকভাবে সেট করা নেই।' });
+  }
+
+  // Clean expired challenges
+  for (const [cid, item] of pendingAdminOtps.entries()) {
+    if (item.expiresAt < now) pendingAdminOtps.delete(cid);
+  }
+
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const challengeId = crypto.randomBytes(16).toString('hex');
+  pendingAdminOtps.set(challengeId, {
+    username,
+    otp,
+    expiresAt: now + 5 * 60 * 1000,
+    attempts: 0,
+    ip,
+  });
+
+  const otpHtml = [
+    `🔐 <b>${escapeHtml(BRAND_NAME)} — Admin Login OTP</b>`,
+    '',
+    `আপনার Admin Vault লগইন ভেরিফিকেশন কোড:`,
+    `<blockquote><code>${otp}</code></blockquote>`,
+    `⏱ <b>মেয়াদ:</b> ৫ মিনিট`,
+    `🕒 <b>সময়:</b> ${escapeHtml(formatBdTime())}`,
+    '',
+    `⚠️ এই কোডটি কারো সাথে শেয়ার করবেন না। আপনি লগইন না করে থাকলে এটি উপেক্ষা করুন।`,
+  ].join('\n');
+
+  try {
+    await bot.sendMessage(otpTgId, otpHtml, {
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+    });
+  } catch (err) {
+    pendingAdminOtps.delete(challengeId);
+    console.error('[Admin OTP] sendMessage failed:', err?.message || err);
+    return res.status(502).json({
+      error: 'Telegram-এ OTP পাঠানো যায়নি! নিশ্চিত করুন আপনার TG ID দিয়ে বটে /start করা আছে।',
+    });
+  }
+
+  return res.json({
+    success: true,
+    requiresOtp: true,
+    challengeId,
+    maskedTgId: maskTelegramId(otpTgId),
+  });
+});
+
+app.post('/api/admin/verify-otp', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const ip = getClientIp(req);
+  const now = Date.now();
+  const challengeId = String(req.body?.challengeId || '').trim();
+  const otp = String(req.body?.otp || '').replace(/\D/g, '').trim();
+
+  const ch = pendingAdminOtps.get(challengeId);
+  if (!ch || ch.expiresAt < now) {
+    pendingAdminOtps.delete(challengeId);
+    return res.status(401).json({ error: 'OTP-এর মেয়াদ শেষ হয়ে গেছে! অনুগ্রহ করে আবার লগইন করুন।' });
+  }
+  if (ch.ip !== ip) {
+    return res.status(401).json({ error: 'সেশন ম্যাচ করেনি। আবার লগইন করুন।' });
+  }
+  if (ch.attempts >= 5) {
+    pendingAdminOtps.delete(challengeId);
+    return res.status(429).json({ error: 'অনেকবার ভুল OTP দেওয়া হয়েছে! আবার নতুন করে লগইন করুন।' });
+  }
+  if (otp.length !== 6 || !safeEqualStr(otp, ch.otp)) {
+    ch.attempts += 1;
+    pendingAdminOtps.set(challengeId, ch);
+    return res.status(401).json({ error: `ভুল ৬ ডিজিটের কোড! (${Math.max(0, 5 - ch.attempts)} বার বাকি)` });
+  }
+
+  pendingAdminOtps.delete(challengeId);
+  return res.json({ success: true, token: signAdminToken(ch.username), username: ch.username });
 });
 
 app.use('/api/admin', requireAdminAuth);
@@ -1576,6 +1779,8 @@ app.get('/api/admin/overview', (req, res) => {
     paymentMethods: settings.paymentMethods,
     orderChannelId: settings.orderChannelId,
     depositChannelId: settings.depositChannelId,
+    forceJoinChannels: settings.forceJoinChannels || [],
+    adminOtpTelegramId: settings.adminOtpTelegramId || DEFAULT_ADMIN_OTP_TG_ID,
     cryptoRates: {
       ...getLiveRates(),
       trustpayEnabled: Boolean(TRUSTPAY_API_KEY),
@@ -1957,6 +2162,7 @@ app.post('/api/admin/settings', async (req, res) => {
     : current.depositChannelId;
 
   const next = {
+    ...current,
     paymentMethods: syncedMethods,
     orderChannelId: nextOrderCh,
     depositChannelId: nextDepositCh,
@@ -1965,6 +2171,43 @@ app.post('/api/admin/settings', async (req, res) => {
   };
   await dbSet('settings', 'main', next);
   res.json({ success: true, settings: next, cryptoRates: { usdtRateBdt: nextUsdt, gramRateBdt: nextGram, trustpayEnabled: Boolean(TRUSTPAY_API_KEY) } });
+});
+
+app.post('/api/admin/force-join-channels', async (req, res) => {
+  const rawList = Array.isArray(req.body?.channels) ? req.body.channels : [];
+  const cleaned = rawList
+    .map((c, idx) => normalizeForceJoinChannel(c, idx))
+    .filter((c) => c.url);
+  const current = getSettings();
+  const next = {
+    ...current,
+    forceJoinChannels: cleaned,
+  };
+  await dbSet('settings', 'main', next);
+  return res.json({ success: true, forceJoinChannels: cleaned });
+});
+
+app.post('/api/admin/security-settings', async (req, res) => {
+  const newTgId = String(req.body?.adminOtpTelegramId || '').replace(/\D/g, '').trim();
+  if (!/^\d{5,15}$/.test(newTgId)) {
+    return res.status(400).json({ error: 'সঠিক সংখ্যার Telegram User ID দিন (যেমন: 8799135330)।' });
+  }
+  const current = getSettings();
+  const next = {
+    ...current,
+    adminOtpTelegramId: newTgId,
+  };
+  await dbSet('settings', 'main', next);
+
+  if (bot) {
+    bot.sendMessage(
+      newTgId,
+      `🛡️ <b>${escapeHtml(BRAND_NAME)} — Admin OTP ID Updated</b>\n\nএখন থেকে Admin Panel লগইন করার ৬ ডিজিটের ভেরিফিকেশন কোড এই Telegram ID (<code>${newTgId}</code>)-এ পাঠানো হবে।`,
+      { parse_mode: 'HTML', disable_web_page_preview: true }
+    ).catch(() => {});
+  }
+
+  return res.json({ success: true, adminOtpTelegramId: newTgId });
 });
 
 // ==================== ADMIN TRUSTPAY BALANCE & HISTORY ====================

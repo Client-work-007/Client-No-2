@@ -58,6 +58,10 @@ export default function AdminPanel({
   orderChannelId,
   depositChannelId,
   onSaveChannels,
+  forceJoinChannels = [],
+  onSaveForceJoinChannels,
+  adminOtpTelegramId = '8799135330',
+  onSaveAdminOtpTgId,
   totalUsers = 0,
   supabaseReady = true,
   supabaseError = '',
@@ -164,6 +168,22 @@ export default function AdminPanel({
   const [orderChDraft, setOrderChDraft] = useState(orderChannelId || '');
   const [depositChDraft, setDepositChDraft] = useState(depositChannelId || '');
   const [channelSaved, setChannelSaved] = useState(false);
+
+  // Force-Join Channels Draft & Admin 2FA OTP Telegram ID Draft
+  const [fjcDraft, setFjcDraft] = useState(
+    Array.isArray(forceJoinChannels) && forceJoinChannels.length > 0 ? forceJoinChannels : []
+  );
+  const [savingFjc, setSavingFjc] = useState(false);
+  const [otpTgDraft, setOtpTgDraft] = useState(String(adminOtpTelegramId || '8799135330'));
+  const [savingOtpTg, setSavingOtpTg] = useState(false);
+
+  React.useEffect(() => {
+    setFjcDraft(Array.isArray(forceJoinChannels) ? forceJoinChannels : []);
+  }, [forceJoinChannels]);
+
+  React.useEffect(() => {
+    if (adminOtpTelegramId) setOtpTgDraft(String(adminOtpTelegramId));
+  }, [adminOtpTelegramId]);
 
   React.useEffect(() => {
     if (orderChannelId) setOrderChDraft(orderChannelId);
@@ -1377,9 +1397,183 @@ export default function AdminPanel({
             </div>
           )}
 
-          {/* 5. DEDICATED PRIVATE CHANNELS (ORDER + DEPOSIT) */}
+          {/* 5. FORCE-JOIN CHANNELS, ADMIN 2FA OTP & PRIVATE CHANNELS */}
           {adminTab === 'channel' && (
             <div className="space-y-3.5">
+              {/* FORCE-JOIN CHANNELS MANAGER */}
+              <div className="rounded-[22px] bg-white border border-indigo-200/80 p-4 shadow-xs space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-[14px] font-black text-slate-900">
+                      📢 Force-Join Channels ({fjcDraft.length})
+                    </h3>
+                    <p className="text-[10.5px] font-semibold text-slate-500">
+                      নতুন/পুরাতন ইউজার লোডিংয়ের সময় এই চ্যানেলগুলো ভেরিফাই হবে
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFjcDraft((prev) => [
+                        ...prev,
+                        {
+                          id: `fjc-${Date.now()}-${prev.length}`,
+                          title: `Official Channel ${prev.length + 1}`,
+                          url: '',
+                          chatId: '',
+                        },
+                      ])
+                    }
+                    className="h-9 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-[11px] font-black flex items-center gap-1 shadow-sm active:scale-95 transition cursor-pointer shrink-0"
+                  >
+                    <Plus size={14} /> Add Channel
+                  </button>
+                </div>
+
+                {fjcDraft.length === 0 ? (
+                  <div className="rounded-2xl bg-slate-50 border border-dashed border-indigo-200 p-4 text-center space-y-1">
+                    <p className="text-[12px] font-black text-slate-700">কোনো Force-Join চ্যানেল যোগ করা হয়নি</p>
+                    <p className="text-[10.5px] font-semibold text-slate-500">
+                      ওপরের <b>+ Add Channel</b> বাটনে ক্লিক করে ২টা, ৩টা বা যত খুশি চ্যানেল যোগ করুন।
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {fjcDraft.map((ch, idx) => (
+                      <div
+                        key={ch.id || idx}
+                        className="rounded-2xl bg-slate-50 border border-indigo-100 p-3 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10.5px] font-black text-indigo-700 uppercase">
+                            Channel #{idx + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFjcDraft((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center cursor-pointer"
+                            aria-label="Remove channel"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          value={ch.title || ''}
+                          onChange={(e) =>
+                            setFjcDraft((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, title: e.target.value } : item))
+                            )
+                          }
+                          placeholder="চ্যানেলের নাম (যেমন: Official Update Channel)"
+                          className="w-full h-9 px-3 rounded-xl bg-white border border-indigo-200 text-[12px] font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
+                        />
+                        <input
+                          type="text"
+                          value={ch.url || ''}
+                          onChange={(e) =>
+                            setFjcDraft((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, url: e.target.value } : item))
+                            )
+                          }
+                          placeholder="চ্যানেল লিংক (যেমন: https://t.me/YourChannel)"
+                          className="w-full h-9 px-3 rounded-xl bg-white border border-indigo-200 text-[12px] font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
+                        />
+                        <input
+                          type="text"
+                          value={ch.chatId || ''}
+                          onChange={(e) =>
+                            setFjcDraft((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, chatId: e.target.value } : item))
+                            )
+                          }
+                          placeholder="প্রাইভেট চ্যানেল হলে Chat ID (-100...) | পাবলিক হলে খালি রাখুন"
+                          className="w-full h-9 px-3 rounded-xl bg-white border border-slate-200 text-[11px] font-mono font-bold text-slate-700 focus:outline-none focus:border-indigo-500"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={savingFjc}
+                  onClick={async () => {
+                    setSavingFjc(true);
+                    try {
+                      await onSaveForceJoinChannels?.(fjcDraft);
+                      showAdminToast('success', '✅ Force-Join চ্যানেলগুলো সফলভাবে সেভ হয়েছে!');
+                    } catch (err) {
+                      showAdminToast('error', `❌ ${err?.message || 'সেভ করতে সমস্যা হয়েছে!'}`);
+                    } finally {
+                      setSavingFjc(false);
+                    }
+                  }}
+                  className="w-full h-10 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-[12px] font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  <Save size={13} />
+                  <span>{savingFjc ? 'Saving...' : 'Save Force-Join Channels'}</span>
+                </button>
+                <p className="text-[10.5px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-relaxed">
+                  ⚠️ গুরুত্বপূর্ণ: বটকে অবশ্যই প্রতিটি Force-Join চ্যানেলের <b>Admin</b> বানিয়ে রাখবেন, নাহলে Telegram মেম্বারশিপ ভেরিফাই করতে পারবে না।
+                </p>
+              </div>
+
+              {/* ADMIN 2FA TELEGRAM OTP SECURITY CARD */}
+              <div className="rounded-[22px] bg-white border border-emerald-200/80 p-4 shadow-xs space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-[14px] font-black text-slate-900">
+                      🔐 Admin Login 6-Digit OTP (2FA)
+                    </h3>
+                    <p className="text-[10.5px] font-semibold text-slate-500">
+                      অ্যাডমিন লগইন করলে শুধুমাত্র এই Telegram ID-তে ৬ ডিজিটের কোড যাবে
+                    </p>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[9.5px] font-black">
+                    ACTIVE
+                  </span>
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-extrabold text-slate-500 uppercase mb-1">
+                    Admin OTP Telegram User ID
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={otpTgDraft}
+                    onChange={(e) => setOtpTgDraft(e.target.value.replace(/\D/g, ''))}
+                    placeholder="যেমন: 8799135330"
+                    className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-emerald-200 text-[13px] font-mono font-black text-slate-900 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={savingOtpTg}
+                  onClick={async () => {
+                    if (!/^\d{5,15}$/.test(otpTgDraft.trim())) {
+                      showAdminToast('error', 'সঠিক সংখ্যার Telegram ID দিন!');
+                      return;
+                    }
+                    setSavingOtpTg(true);
+                    try {
+                      await onSaveAdminOtpTgId?.(otpTgDraft.trim());
+                      showAdminToast('success', '✅ Admin OTP Telegram ID আপডেট হয়েছে!');
+                    } catch (err) {
+                      showAdminToast('error', `❌ ${err?.message || 'আপডেট ব্যর্থ হয়েছে!'}`);
+                    } finally {
+                      setSavingOtpTg(false);
+                    }
+                  }}
+                  className="w-full h-10 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 text-white text-[12px] font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  <ShieldCheck size={14} />
+                  <span>{savingOtpTg ? 'Saving...' : 'Save Admin OTP Telegram ID'}</span>
+                </button>
+              </div>
+
               <div className="rounded-[20px] bg-white border border-indigo-100 p-4 space-y-3">
                 <p className="text-[12px] font-black text-indigo-700 uppercase flex items-center gap-1.5">
                   <Send size={13} /> Private Telegram Channels Setup

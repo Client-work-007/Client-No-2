@@ -54,3 +54,33 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Premium Splash Loader Animations */
+@keyframes loaderSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes loaderSpinReverse {
+  0% { transform: rotate(360deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes loaderOrb {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.45; }
+  50% { transform: translate(12px, -16px) scale(1.12); opacity: 0.7; }
+}
+@keyframes loaderProgress {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+.animate-loader-spin {
+  animation: loaderSpin 3.2s linear infinite;
+}
+.animate-loader-spin-rev {
+  animation: loaderSpinReverse 5.5s linear infinite;
+}
+.animate-loader-orb {
+  animation: loaderOrb 5s ease-in-out infinite;
+}
+.animate-loader-shimmer {
+  animation: loaderProgress 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}

@@ -125,12 +125,22 @@ export default function App() {
   const [supabaseError, setSupabaseError] = useState('');
   const [isBanned, setIsBanned] = useState(false);
   const [initialLoading, setInitialLoading] = useState(!isSecretAdminRoute);
+  const [loadingStage, setLoadingStage] = useState('সার্ভার ও ওয়ালেট সিঙ্ক হচ্ছে...');
+  const [forceJoin, setForceJoin] = useState({ required: false, allJoined: true, channels: [] });
+  const [verifyingForceJoin, setVerifyingForceJoin] = useState(false);
+  const [forceJoinErr, setForceJoinErr] = useState('');
+  const [forceJoinChannels, setForceJoinChannels] = useState([]);
+  const [adminOtpTelegramId, setAdminOtpTelegramId] = useState('8799135330');
+  const [otpStep, setOtpStep] = useState(null); // null | { challengeId, maskedTgId }
+  const [otpCode, setOtpCode] = useState('');
   const [cryptoRates, setCryptoRates] = useState({ usdtRateBdt: 125, gramRateBdt: 2.5, trustpayEnabled: false });
 
   const adminHeaders = () => (adminToken ? { Authorization: `Bearer ${adminToken}` } : {});
 
   const loadBootstrap = async () => {
+    const startedAt = Date.now();
     try {
+      setLoadingStage('চ্যানেল মেম্বারশিপ ও ওয়ালেট যাচাই হচ্ছে...');
       const urlParams = new URLSearchParams(window.location.search || '');
       const tgStartParam = window?.Telegram?.WebApp?.initDataUnsafe?.start_param || '';
       const refParam = tgStartParam || urlParams.get('ref') || urlParams.get('startapp') || '';
@@ -156,18 +166,73 @@ export default function App() {
           setTotalSpentBdt(Number(data.user.totalSpentBdt || 0));
           setIsBanned(Boolean(data.user.banned));
         }
-        setOrderChannelId(data.orderChannelId || '');
-        setDepositChannelId(data.depositChannelId || '');
         if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
         if (data.botStats) setBotStats(data.botStats);
         if (data.referralData) setReferralData(data.referralData);
         if (data.cryptoRates) setCryptoRates(data.cryptoRates);
+        if (data.forceJoin) setForceJoin(data.forceJoin);
       }
     } catch (_) {
       // Offline preview fallback keeps starter UI working
     } finally {
+      const elapsed = Date.now() - startedAt;
+      const waitMs = Math.max(0, 750 - elapsed);
+      if (waitMs > 0) {
+        await new Promise((r) => setTimeout(r, waitMs));
+      }
       setInitialLoading(false);
     }
+  };
+
+  const handleVerifyForceJoin = async () => {
+    if (verifyingForceJoin) return;
+    setVerifyingForceJoin(true);
+    setForceJoinErr('');
+    try {
+      const res = await apiJson('/api/force-join/verify', {
+        method: 'POST',
+        body: JSON.stringify({ userId: tgUser.id }),
+      });
+      if (res?.success) {
+        setForceJoin({
+          required: Boolean(res.required),
+          allJoined: Boolean(res.allJoined),
+          channels: Array.isArray(res.channels) ? res.channels : [],
+        });
+        if (res.allJoined) {
+          try {
+            window?.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.('success');
+          } catch (_) {}
+          showToast('success', '✅ ভেরিফিকেশন সফল! স্বাগতম Ꮢᴏɴᴜᴋ Sᴍᴍ Ꮲᴀɴᴇʟ-এ।');
+        } else {
+          try {
+            window?.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.('error');
+          } catch (_) {}
+          setForceJoinErr('এখনো সবগুলো চ্যানেলে জয়েন করা হয়নি! বাকি চ্যানেলগুলোতে জয়েন করে আবার Verify ক্লিক করুন।');
+        }
+      }
+    } catch (err) {
+      setForceJoinErr(err?.message || 'ভেরিফাই করতে সমস্যা হয়েছে, আবার চেষ্টা করুন।');
+    } finally {
+      setVerifyingForceJoin(false);
+    }
+  };
+
+  const openTelegramChannelLink = (url) => {
+    const clean = String(url || '').trim();
+    if (!clean) return;
+    try {
+      const tg = window?.Telegram?.WebApp;
+      if (tg?.openTelegramLink && clean.includes('t.me/')) {
+        tg.openTelegramLink(clean);
+        return;
+      }
+      if (tg?.openLink) {
+        tg.openLink(clean);
+        return;
+      }
+    } catch (_) {}
+    window.open(clean, '_blank', 'noopener,noreferrer');
   };
 
   const loadAdminOverview = async (overrideToken) => {
@@ -187,6 +252,8 @@ export default function App() {
         if (Array.isArray(data.paymentMethods)) setPaymentMethods(data.paymentMethods);
         setOrderChannelId(data.orderChannelId || '');
         setDepositChannelId(data.depositChannelId || '');
+        if (Array.isArray(data.forceJoinChannels)) setForceJoinChannels(data.forceJoinChannels);
+        if (data.adminOtpTelegramId) setAdminOtpTelegramId(String(data.adminOtpTelegramId));
         if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
         if (data.botStats) setBotStats(data.botStats);
         if (data.referralData) setReferralData(data.referralData);
@@ -640,6 +707,24 @@ export default function App() {
     if (Array.isArray(res?.settings?.paymentMethods)) setPaymentMethods(res.settings.paymentMethods);
   };
 
+  const handleSaveForceJoinChannels = async (channels) => {
+    const res = await apiJson('/api/admin/force-join-channels', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify({ channels }),
+    });
+    if (Array.isArray(res?.forceJoinChannels)) setForceJoinChannels(res.forceJoinChannels);
+  };
+
+  const handleSaveAdminOtpTgId = async (newTgId) => {
+    const res = await apiJson('/api/admin/security-settings', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify({ adminOtpTelegramId: newTgId }),
+    });
+    if (res?.adminOtpTelegramId) setAdminOtpTelegramId(String(res.adminOtpTelegramId));
+  };
+
   const handleAdminLoginSubmit = async (e) => {
     e.preventDefault();
     setLoginErr('');
@@ -649,13 +734,40 @@ export default function App() {
         method: 'POST',
         body: JSON.stringify({ username: loginUser.trim(), password: loginPass }),
       });
-      if (res?.token) {
+      if (res?.requiresOtp && res?.challengeId) {
+        setOtpStep({ challengeId: res.challengeId, maskedTgId: res.maskedTgId || '***' });
+        setOtpCode('');
+      } else if (res?.token) {
         sessionStorage.setItem('rnk_admin_token', res.token);
         setAdminToken(res.token);
         await loadAdminOverview(res.token);
       }
     } catch (err) {
       setLoginErr(err.message || 'লগইন ব্যর্থ হয়েছে!');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleAdminVerifyOtpSubmit = async (e) => {
+    e.preventDefault();
+    if (!otpStep?.challengeId) return;
+    setLoginErr('');
+    setLoginLoading(true);
+    try {
+      const res = await apiJson('/api/admin/verify-otp', {
+        method: 'POST',
+        body: JSON.stringify({ challengeId: otpStep.challengeId, otp: otpCode.trim() }),
+      });
+      if (res?.token) {
+        sessionStorage.setItem('rnk_admin_token', res.token);
+        setOtpStep(null);
+        setOtpCode('');
+        setAdminToken(res.token);
+        await loadAdminOverview(res.token);
+      }
+    } catch (err) {
+      setLoginErr(err.message || 'ভুল ৬ ডিজিটের কোড!');
     } finally {
       setLoginLoading(false);
     }
@@ -673,67 +785,131 @@ export default function App() {
     if (!adminToken) {
       return (
         <div className="min-h-screen w-full flex items-center justify-center p-4 bg-gradient-to-b from-[#0B1120] via-[#131C38] to-[#0F172A]">
-          <form
-            onSubmit={handleAdminLoginSubmit}
-            className="w-full max-w-[380px] rounded-[28px] bg-white/95 p-6 shadow-2xl border border-indigo-200/50 space-y-4"
-          >
-            <div className="text-center space-y-1.5">
-              <div className="w-16 h-16 mx-auto rounded-2xl p-[2px] bg-gradient-to-br from-indigo-600 to-cyan-400 shadow-lg">
-                <img src="/ronuk-logo.jpg" alt={BRAND_NAME} className="w-full h-full rounded-[14px] object-cover" />
+          {otpStep ? (
+            <form
+              onSubmit={handleAdminVerifyOtpSubmit}
+              className="w-full max-w-[380px] rounded-[28px] bg-white/95 p-6 shadow-2xl border border-indigo-200/50 space-y-4"
+            >
+              <div className="text-center space-y-1.5">
+                <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-indigo-600 to-cyan-500 text-white flex items-center justify-center shadow-lg">
+                  <ShieldCheck size={30} />
+                </div>
+                <span className="inline-block mt-2 px-3 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black uppercase tracking-wider">
+                  2FA TELEGRAM VERIFICATION
+                </span>
+                <h1 className="text-[18px] font-black text-slate-900">৬ ডিজিটের কোড দিন</h1>
+                <p className="text-[11.5px] font-semibold text-slate-500 leading-relaxed">
+                  আপনার Telegram ID (<b className="text-indigo-700 font-mono">{otpStep.maskedTgId}</b>)-এ বট থেকে ৬ ডিজিটের সিকিউরিটি কোড পাঠানো হয়েছে।
+                </p>
               </div>
-              <span className="inline-block mt-2 px-3 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-black uppercase tracking-wider">
-                SECURE ADMIN VAULT
-              </span>
-              <h1 className="text-[19px] font-black text-slate-900">{BRAND_NAME}</h1>
-              <p className="text-[11.5px] font-semibold text-slate-500">
-                অ্যাডমিন প্যানেলে প্রবেশ করতে ইউজারনেম ও পাসওয়ার্ড দিন
-              </p>
-            </div>
 
-            <div className="space-y-2.5">
               <div>
-                <label className="block text-[10.5px] font-extrabold text-slate-600 uppercase mb-1">
-                  Admin Username
+                <label className="block text-[10.5px] font-extrabold text-slate-600 uppercase mb-1.5 text-center">
+                  6-Digit Telegram OTP Code
                 </label>
                 <input
                   type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
                   required
-                  value={loginUser}
-                  onChange={(e) => setLoginUser(e.target.value)}
-                  placeholder="Enter admin username"
-                  className="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-indigo-200 focus:border-indigo-600 focus:outline-none text-[13px] font-bold text-slate-900"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="• • • • • •"
+                  className="w-full h-14 px-4 rounded-2xl bg-slate-50 border-2 border-indigo-200 focus:border-indigo-600 focus:outline-none text-center text-[24px] font-mono font-black tracking-[0.45em] text-slate-900"
                 />
               </div>
-              <div>
-                <label className="block text-[10.5px] font-extrabold text-slate-600 uppercase mb-1">
-                  Admin Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={loginPass}
-                  onChange={(e) => setLoginPass(e.target.value)}
-                  placeholder="Enter admin password"
-                  className="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-indigo-200 focus:border-indigo-600 focus:outline-none text-[13px] font-bold text-slate-900"
-                />
-              </div>
-            </div>
 
-            {loginErr && (
-              <p className="text-[12px] font-bold text-rose-600 bg-rose-50 px-3 py-2 rounded-xl border border-rose-200 text-center">
-                {loginErr}
-              </p>
-            )}
+              {loginErr && (
+                <p className="text-[12px] font-bold text-rose-600 bg-rose-50 px-3 py-2 rounded-xl border border-rose-200 text-center">
+                  {loginErr}
+                </p>
+              )}
 
-            <button
-              type="submit"
-              disabled={loginLoading}
-              className="w-full h-12 rounded-2xl text-white font-black text-[13.5px] cursor-pointer active:scale-[0.98] transition disabled:opacity-60"
-              style={{ background: 'linear-gradient(100deg, #312E81 0%, #4F46E5 50%, #0EA5E9 100%)' }}
+              <button
+                type="submit"
+                disabled={loginLoading || otpCode.length !== 6}
+                className="w-full h-12 rounded-2xl text-white font-black text-[13.5px] cursor-pointer active:scale-[0.98] transition disabled:opacity-60"
+                style={{ background: 'linear-gradient(100deg, #059669 0%, #0EA5E9 100%)' }}
+              >
+                {loginLoading ? 'Verifying Code...' : '✅ Verify & Unlock Vault'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setOtpStep(null);
+                  setOtpCode('');
+                  setLoginErr('');
+                }}
+                className="w-full h-10 rounded-xl bg-slate-100 text-slate-600 font-extrabold text-[12px] cursor-pointer"
+              >
+                ← Back / Resend OTP
+              </button>
+            </form>
+          ) : (
+            <form
+              onSubmit={handleAdminLoginSubmit}
+              className="w-full max-w-[380px] rounded-[28px] bg-white/95 p-6 shadow-2xl border border-indigo-200/50 space-y-4"
             >
-              {loginLoading ? 'Verifying...' : '🔐 Login to Admin Vault'}
-            </button>
-          </form>
+              <div className="text-center space-y-1.5">
+                <div className="w-16 h-16 mx-auto rounded-2xl p-[2px] bg-gradient-to-br from-indigo-600 to-cyan-400 shadow-lg">
+                  <img src="/ronuk-logo.jpg" alt={BRAND_NAME} className="w-full h-full rounded-[14px] object-cover" />
+                </div>
+                <span className="inline-block mt-2 px-3 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-black uppercase tracking-wider">
+                  SECURE ADMIN VAULT · 2FA
+                </span>
+                <h1 className="text-[19px] font-black text-slate-900">{BRAND_NAME}</h1>
+                <p className="text-[11.5px] font-semibold text-slate-500">
+                  অ্যাডমিন প্যানেলে প্রবেশ করতে ইউজারনেম ও পাসওয়ার্ড দিন (এরপর Telegram-এ ৬ ডিজিটের কোড যাবে)
+                </p>
+              </div>
+
+              <div className="space-y-2.5">
+                <div>
+                  <label className="block text-[10.5px] font-extrabold text-slate-600 uppercase mb-1">
+                    Admin Username
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={loginUser}
+                    onChange={(e) => setLoginUser(e.target.value)}
+                    placeholder="Enter admin username"
+                    className="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-indigo-200 focus:border-indigo-600 focus:outline-none text-[13px] font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-extrabold text-slate-600 uppercase mb-1">
+                    Admin Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={loginPass}
+                    onChange={(e) => setLoginPass(e.target.value)}
+                    placeholder="Enter admin password"
+                    className="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-indigo-200 focus:border-indigo-600 focus:outline-none text-[13px] font-bold text-slate-900"
+                  />
+                </div>
+              </div>
+
+              {loginErr && (
+                <p className="text-[12px] font-bold text-rose-600 bg-rose-50 px-3 py-2 rounded-xl border border-rose-200 text-center">
+                  {loginErr}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loginLoading}
+                className="w-full h-12 rounded-2xl text-white font-black text-[13.5px] cursor-pointer active:scale-[0.98] transition disabled:opacity-60"
+                style={{ background: 'linear-gradient(100deg, #312E81 0%, #4F46E5 50%, #0EA5E9 100%)' }}
+              >
+                {loginLoading ? 'Sending 6-Digit Code...' : '🔐 Send 6-Digit Telegram OTP'}
+              </button>
+            </form>
+          )}
         </div>
       );
     }
@@ -768,6 +944,10 @@ export default function App() {
         orderChannelId={orderChannelId}
         depositChannelId={depositChannelId}
         onSaveChannels={handleSaveChannels}
+        forceJoinChannels={forceJoinChannels}
+        onSaveForceJoinChannels={handleSaveForceJoinChannels}
+        adminOtpTelegramId={adminOtpTelegramId}
+        onSaveAdminOtpTgId={handleSaveAdminOtpTgId}
         totalUsers={totalUsers}
         supabaseReady={supabaseReady}
         supabaseError={supabaseError}
@@ -780,17 +960,47 @@ export default function App() {
 
   if (initialLoading) {
     return (
-      <div className="min-h-screen w-full flex justify-center bg-gradient-to-b from-[#DFE7FF] via-[#ECF2FF] to-[#E3F0FF]">
+      <div className="min-h-screen w-full flex justify-center bg-[#070B1E]">
         <div
           className="relative w-full max-w-[430px] min-h-screen flex flex-col items-center justify-center p-6 text-center overflow-hidden"
           style={{
-            background: 'linear-gradient(155deg, #1E1B4B 0%, #312E81 45%, #0284C7 100%)',
+            background:
+              'radial-gradient(circle at 20% 15%, #312E81 0%, #0F172A 48%, #050816 100%)',
           }}
         >
-          <div className="relative flex flex-col items-center gap-4">
-            <div className="relative">
-              <div className="absolute -inset-2 rounded-full bg-cyan-400/25 blur-xl animate-pulse" />
-              <div className="relative w-20 h-20 rounded-[26px] p-[3px] bg-gradient-to-br from-cyan-300 via-indigo-400 to-white/80 shadow-2xl">
+          {/* Ambient Floating Glowing Orbs */}
+          <div className="pointer-events-none absolute -top-20 -left-16 w-64 h-64 rounded-full bg-indigo-600/30 blur-3xl animate-loader-orb" />
+          <div
+            className="pointer-events-none absolute -bottom-24 -right-16 w-72 h-72 rounded-full bg-cyan-500/25 blur-3xl animate-loader-orb"
+            style={{ animationDelay: '1.6s' }}
+          />
+          <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-56 h-56 rounded-full bg-violet-500/15 blur-2xl animate-pulse" />
+
+          <div className="relative z-10 flex flex-col items-center gap-6 w-full max-w-[290px]">
+            {/* Dual Counter-Rotating Neon Rings + Brand Logo */}
+            <div className="relative w-32 h-32 flex items-center justify-center">
+              <div
+                className="absolute inset-0 rounded-full animate-loader-spin"
+                style={{
+                  background:
+                    'conic-gradient(from 0deg, transparent 0%, #38BDF8 28%, #818CF8 55%, transparent 72%)',
+                  padding: '2.5px',
+                  WebkitMask:
+                    'radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px))',
+                  mask: 'radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px))',
+                }}
+              />
+              <div
+                className="absolute inset-2.5 rounded-full animate-loader-spin-rev opacity-70"
+                style={{
+                  background:
+                    'conic-gradient(from 180deg, transparent 0%, #22D3EE 25%, transparent 55%, #A78BFA 80%, transparent 100%)',
+                  WebkitMask:
+                    'radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px))',
+                  mask: 'radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px))',
+                }}
+              />
+              <div className="relative w-[84px] h-[84px] rounded-[26px] p-[2.5px] bg-gradient-to-br from-cyan-300 via-indigo-400 to-fuchsia-400 shadow-[0_0_40px_rgba(56,189,248,0.45)]">
                 <img
                   src="/ronuk-logo.jpg"
                   alt={BRAND_NAME}
@@ -799,20 +1009,38 @@ export default function App() {
               </div>
             </div>
 
-            <div className="space-y-1">
-              <h1 className="text-[20px] font-black tracking-wide text-white drop-shadow-sm">
+            {/* Brand Title & Official Pill */}
+            <div className="space-y-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-cyan-300/25 text-cyan-200 text-[9.5px] font-black tracking-[0.2em] uppercase">
+                <Sparkles size={10} className="text-cyan-300" />
+                OFFICIAL SMM PANEL
+              </span>
+              <h1 className="text-[22px] font-black tracking-wide text-white drop-shadow-[0_4px_16px_rgba(56,189,248,0.35)]">
                 {BRAND_NAME}
               </h1>
-              <p className="text-[11.5px] font-bold text-cyan-100/90">
-                ডেটা লোড হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...
-              </p>
             </div>
 
-            <div className="mt-1 flex items-center gap-2 px-4 py-2 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white text-[11.5px] font-extrabold">
-              <Loader2 size={15} className="animate-spin text-cyan-300" />
-              <span>Loading Panel...</span>
+            {/* Premium Shimmer Progress Bar + Live Stage */}
+            <div className="w-full space-y-2.5">
+              <div className="relative h-2 w-full rounded-full bg-white/10 overflow-hidden border border-white/10">
+                <div
+                  className="absolute inset-y-0 w-2/5 rounded-full animate-loader-shimmer"
+                  style={{
+                    background: 'linear-gradient(90deg, #6366F1 0%, #38BDF8 55%, #A5F3FC 100%)',
+                    boxShadow: '0 0 14px rgba(56,189,248,0.85)',
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-center gap-2 text-[11.5px] font-bold text-slate-300">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                <span>{loadingStage}</span>
+              </div>
             </div>
           </div>
+
+          <p className="absolute bottom-7 text-[10px] font-bold tracking-widest uppercase text-slate-500">
+            Secured · Fast · Automated
+          </p>
         </div>
       </div>
     );
@@ -1673,6 +1901,110 @@ export default function App() {
             />
           )}
         </main>
+
+        {/* Force-Join Mandatory Channel Verification Popup Card */}
+        {forceJoin.required && (forceJoin.channels || []).length > 0 && (
+          <ModalPortal>
+            <div
+              className="w-full max-w-[370px] rounded-[28px] bg-white border border-indigo-100 p-5 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="text-center space-y-1.5">
+                <div
+                  className="w-16 h-16 mx-auto rounded-[22px] flex items-center justify-center text-white shadow-lg"
+                  style={{ background: 'linear-gradient(135deg, #4338CA 0%, #0EA5E9 100%)' }}
+                >
+                  <ShieldCheck size={30} strokeWidth={2.3} />
+                </div>
+                <span className="inline-block px-3 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[10px] font-black uppercase tracking-wider">
+                  CHANNEL VERIFICATION REQUIRED
+                </span>
+                <h3 className="text-[17.5px] font-black text-slate-900">
+                  চ্যানেলে জয়েন করে ভেরিফাই করুন
+                </h3>
+                <p className="text-[11.5px] font-semibold text-slate-500 leading-relaxed">
+                  {BRAND_NAME} ব্যবহার করতে নিচের সবগুলো অফিসিয়াল চ্যানেলে জয়েন করে <b>Verify</b> বাটনে ক্লিক করুন।
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                {forceJoin.channels.map((ch, idx) => (
+                  <div
+                    key={ch.id || idx}
+                    className={`rounded-2xl p-3 border flex items-center justify-between gap-2.5 transition ${
+                      ch.joined
+                        ? 'bg-emerald-50/70 border-emerald-200'
+                        : 'bg-[#F4F7FF] border-indigo-200/80'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center text-[12px] font-black shrink-0 ${
+                          ch.joined
+                            ? 'bg-emerald-500 text-white'
+                            : 'bg-gradient-to-br from-indigo-600 to-cyan-500 text-white'
+                        }`}
+                      >
+                        {ch.joined ? <Check size={16} strokeWidth={3} /> : idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-black text-slate-900 truncate">{ch.title}</p>
+                        <p
+                          className={`text-[10px] font-extrabold ${
+                            ch.joined ? 'text-emerald-600' : 'text-rose-500'
+                          }`}
+                        >
+                          {ch.joined ? '✓ জয়েন করা আছে' : '• জয়েন করা হয়নি'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {ch.joined ? (
+                      <span className="px-2.5 py-1.5 rounded-xl bg-emerald-100 text-emerald-700 text-[10.5px] font-black shrink-0">
+                        Joined ✓
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => openTelegramChannelLink(ch.url)}
+                        className="px-3.5 py-2 rounded-xl text-white text-[11px] font-black shadow-sm active:scale-95 transition cursor-pointer shrink-0"
+                        style={{ background: 'linear-gradient(100deg, #4338CA 0%, #0EA5E9 100%)' }}
+                      >
+                        Join ↗
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {forceJoinErr && (
+                <div className="rounded-2xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-[11.5px] font-bold text-rose-700 text-center">
+                  {forceJoinErr}
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={verifyingForceJoin}
+                onClick={handleVerifyForceJoin}
+                className="w-full h-12 rounded-2xl text-white font-black text-[13.5px] flex items-center justify-center gap-2 shadow-lg active:scale-[0.98] transition cursor-pointer disabled:opacity-70"
+                style={{ background: 'linear-gradient(100deg, #059669 0%, #10B981 55%, #0EA5E9 100%)' }}
+              >
+                {verifyingForceJoin ? (
+                  <>
+                    <Loader2 size={17} className="animate-spin" />
+                    <span>Verifying Membership...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 size={17} strokeWidth={2.5} />
+                    <span>Verify & Continue</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </ModalPortal>
+        )}
 
         {/* ==================== GLOSSY 3D INDIGO-CYAN FLOATING BOTTOM NAV (SOFT SLIDING PILL) ==================== */}
         <nav className="fixed bottom-2.5 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-18px)] max-w-[412px]">
