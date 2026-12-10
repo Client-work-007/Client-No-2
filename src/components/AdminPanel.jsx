@@ -54,6 +54,16 @@ export default function AdminPanel({
   onExitAdmin,
 }) {
   const [adminTab, setAdminTab] = useState('overview');
+  const [activePlatformId, setActivePlatformId] = useState(null);
+  const [platformFilter, setPlatformFilter] = useState('categories');
+  const [serviceCatFilter, setServiceCatFilter] = useState('all');
+  const [adminToast, setAdminToast] = useState(null);
+  const [savingItem, setSavingItem] = useState(false);
+
+  const showAdminToast = (type, text) => {
+    setAdminToast({ type, text });
+    setTimeout(() => setAdminToast(null), 3200);
+  };
 
   React.useEffect(() => {
     try {
@@ -61,8 +71,7 @@ export default function AdminPanel({
       document.documentElement.scrollTop = 0;
       document.body.scrollTop = 0;
     } catch (_) {}
-  }, [adminTab]);
-  const [selectedPlat, setSelectedPlat] = useState('all');
+  }, [adminTab, activePlatformId]);
   const [orderChDraft, setOrderChDraft] = useState(orderChannelId || '');
   const [depositChDraft, setDepositChDraft] = useState(depositChannelId || '');
   const [channelSaved, setChannelSaved] = useState(false);
@@ -107,31 +116,79 @@ export default function AdminPanel({
     .filter((o) => o.status !== 'Cancelled')
     .reduce((acc, o) => acc + (Number(o.chargeBdt) || 0), 0);
 
-  const visibleCategories =
-    selectedPlat === 'all'
-      ? categories
-      : categories.filter((c) => c.platform === selectedPlat);
+  const platformList = PLATFORMS.filter((p) => p.id !== 'all');
+  const activePlatformObj = platformList.find((p) => p.id === activePlatformId) || null;
+  const platformCategories = activePlatformId
+    ? categories.filter((c) => c.platform === activePlatformId)
+    : [];
+  const platformServices = platformCategories.flatMap((cat) =>
+    (cat.services || []).map((srv) => ({ ...srv, categoryId: cat.id, categoryName: cat.name }))
+  );
+  const visiblePlatformServices =
+    serviceCatFilter === 'all'
+      ? platformServices
+      : platformServices.filter((s) => s.categoryId === serviceCatFilter);
 
   const handleSaveCategory = async (e) => {
     e.preventDefault();
-    if (!catModal?.data?.name?.trim()) return;
-    await onSaveCategoryApi(catModal.mode, catModal.data);
-    setCatModal(null);
+    if (savingItem) return;
+    if (!catModal?.data?.name?.trim()) {
+      showAdminToast('error', 'ক্যাটাগরির নাম লিখুন!');
+      return;
+    }
+    setSavingItem(true);
+    try {
+      await onSaveCategoryApi(catModal.mode, catModal.data);
+      const isAdd = catModal.mode === 'add';
+      setCatModal(null);
+      showAdminToast('success', isAdd ? '✅ নতুন ক্যাটাগরি সফলভাবে যোগ হয়েছে!' : '✅ ক্যাটাগরি আপডেট হয়েছে!');
+    } catch (err) {
+      showAdminToast('error', `❌ ${err?.message || 'ক্যাটাগরি সেভ করতে সমস্যা হয়েছে!'}`);
+    } finally {
+      setSavingItem(false);
+    }
   };
 
   const handleDeleteCategory = async (catId) => {
-    await onDeleteCategoryApi(catId);
+    try {
+      await onDeleteCategoryApi(catId);
+      showAdminToast('success', '🗑️ ক্যাটাগরি ডিলিট করা হয়েছে।');
+    } catch (err) {
+      showAdminToast('error', `❌ ${err?.message || 'ডিলিট ব্যর্থ হয়েছে!'}`);
+    }
   };
 
   const handleSaveService = async (e) => {
     e.preventDefault();
-    if (!srvModal?.data?.name?.trim()) return;
-    await onSaveServiceApi(srvModal.mode, srvModal.categoryId, srvModal.data);
-    setSrvModal(null);
+    if (savingItem) return;
+    if (!srvModal?.categoryId) {
+      showAdminToast('error', 'একটি ক্যাটাগরি সিলেক্ট করুন!');
+      return;
+    }
+    if (!srvModal?.data?.name?.trim()) {
+      showAdminToast('error', 'সার্ভিসের নাম লিখুন!');
+      return;
+    }
+    setSavingItem(true);
+    try {
+      await onSaveServiceApi(srvModal.mode, srvModal.categoryId, srvModal.data);
+      const isAdd = srvModal.mode === 'add';
+      setSrvModal(null);
+      showAdminToast('success', isAdd ? `✅ সার্ভিস #${srvModal.data.id} সফলভাবে যোগ হয়েছে!` : '✅ সার্ভিস আপডেট হয়েছে!');
+    } catch (err) {
+      showAdminToast('error', `❌ ${err?.message || 'সার্ভিস সেভ করতে সমস্যা হয়েছে!'}`);
+    } finally {
+      setSavingItem(false);
+    }
   };
 
   const handleDeleteService = async (catId, srvId) => {
-    await onDeleteServiceApi(catId, srvId);
+    try {
+      await onDeleteServiceApi(catId, srvId);
+      showAdminToast('success', '🗑️ সার্ভিস ডিলিট করা হয়েছে।');
+    } catch (err) {
+      showAdminToast('error', `❌ ${err?.message || 'ডিলিট ব্যর্থ হয়েছে!'}`);
+    }
   };
 
   const handleSavePremiumProduct = async (e) => {
@@ -204,6 +261,24 @@ export default function AdminPanel({
             </button>
           </div>
         </header>
+
+        {/* ==================== ADMIN LIVE TOAST BANNER ==================== */}
+        {adminToast && (
+          <div className="fixed top-[72px] left-1/2 -translate-x-1/2 z-50 w-[calc(100%-28px)] max-w-[396px]">
+            <div
+              className={`rounded-2xl px-4 py-3 text-[12px] font-black shadow-xl border flex items-center justify-between gap-2 ${
+                adminToast.type === 'success'
+                  ? 'bg-emerald-600 text-white border-emerald-400'
+                  : 'bg-rose-600 text-white border-rose-400'
+              }`}
+            >
+              <span>{adminToast.text}</span>
+              <button type="button" onClick={() => setAdminToast(null)} className="cursor-pointer opacity-80">
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* ==================== ADMIN MAIN BODY ==================== */}
         <main className="flex-1 px-3.5 pt-4 pb-24 space-y-4">
@@ -414,153 +489,286 @@ export default function AdminPanel({
             />
           )}
 
-          {/* 2. SERVICES & CATEGORIES CRUD TAB */}
+          {/* 2. SERVICES & CATEGORIES CRUD TAB — CLEAN SOCIAL MEDIA SERIAL -> PLATFORM PAGE -> FLOATING + */}
           {adminTab === 'services' && (
-            <div className="space-y-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[14px] font-black text-slate-900">
-                  Category & Service Control
-                </h3>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCatModal({
-                      mode: 'add',
-                      data: {
-                        platform: selectedPlat === 'all' ? 'facebook' : selectedPlat,
-                        name: '',
-                        isNew: true,
-                        isPremium: false,
-                      },
-                    })
-                  }
-                  className="h-9 px-3.5 rounded-full bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-[11.5px] font-black flex items-center gap-1 shadow-md active:scale-95 transition cursor-pointer"
-                >
-                  <Plus size={14} /> Add Category
-                </button>
-              </div>
+            !activePlatformId ? (
+              <div className="space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-[15px] font-black text-slate-900">
+                      Social Media Platforms
+                    </h3>
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      যেকোনো প্ল্যাটফর্মে ক্লিক করে Category ও Service ম্যানেজ করুন
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-[10.5px] font-black">
+                    {platformList.length} Platforms
+                  </span>
+                </div>
 
-              {/* Platform Filter Chips */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                {PLATFORMS.map((p) => (
+                {/* Clean Serial Grid of Social Media Platforms ONLY (No categories/services clutter) */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  {platformList.map((p) => {
+                    const pCats = categories.filter((c) => c.platform === p.id);
+                    const pSrvs = pCats.reduce((acc, c) => acc + (c.services?.length || 0), 0);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setActivePlatformId(p.id);
+                          setPlatformFilter('categories');
+                          setServiceCatFilter('all');
+                        }}
+                        className="rounded-[22px] bg-white border border-indigo-100 p-4 shadow-xs flex flex-col items-center text-center gap-2 hover:border-indigo-400 active:scale-95 transition cursor-pointer"
+                      >
+                        <div className="w-13 h-13 rounded-2xl bg-indigo-50/75 flex items-center justify-center">
+                          <PlatformBadgeIcon platform={p.id} size={32} />
+                        </div>
+                        <p className="text-[13.5px] font-black text-slate-900 leading-tight">{p.name}</p>
+                        <div className="flex items-center gap-1.5 text-[10px] font-extrabold">
+                          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+                            {pCats.length} Cat
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                            {pSrvs} Srv
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3.5 pb-16">
+                {/* Platform Dedicated Page Header */}
+                <div className="flex items-center gap-2.5">
                   <button
-                    key={p.id}
                     type="button"
-                    onClick={() => setSelectedPlat(p.id)}
-                    className={`shrink-0 h-8 px-3 rounded-full text-[11px] font-extrabold border transition cursor-pointer ${
-                      selectedPlat === p.id
-                        ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'bg-white text-slate-700 border-indigo-100'
+                    onClick={() => setActivePlatformId(null)}
+                    className="w-10 h-10 rounded-2xl bg-white border border-indigo-100 text-slate-700 flex items-center justify-center shadow-xs active:scale-92 transition cursor-pointer shrink-0"
+                  >
+                    <ArrowLeft size={17} />
+                  </button>
+                  <div className="w-10 h-10 rounded-2xl bg-white border border-indigo-100 flex items-center justify-center shadow-xs shrink-0">
+                    <PlatformBadgeIcon platform={activePlatformId} size={26} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-[15.5px] font-black text-slate-900 truncate">
+                      {activePlatformObj?.name || activePlatformId}
+                    </h3>
+                    <p className="text-[10.5px] font-bold text-slate-500">
+                      {platformCategories.length} ক্যাটাগরি · {platformServices.length} সার্ভিস
+                    </p>
+                  </div>
+                </div>
+
+                {/* Top Filter Switch: Category Selection vs Service Selection */}
+                <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-white border border-indigo-100 shadow-xs">
+                  <button
+                    type="button"
+                    onClick={() => setPlatformFilter('categories')}
+                    className={`h-10 rounded-xl text-[12px] font-black transition cursor-pointer ${
+                      platformFilter === 'categories'
+                        ? 'bg-gradient-to-r from-indigo-600 to-cyan-500 text-white shadow-sm'
+                        : 'text-slate-600 hover:bg-slate-50'
                     }`}
                   >
-                    {p.name}
+                    📁 Category Selection ({platformCategories.length})
                   </button>
-                ))}
-              </div>
-
-              {/* Categories + Services Cards */}
-              <div className="space-y-3">
-                {visibleCategories.map((cat) => (
-                  <div
-                    key={cat.id}
-                    className="rounded-[22px] bg-white border border-indigo-100 p-3.5 shadow-xs space-y-2.5"
+                  <button
+                    type="button"
+                    onClick={() => setPlatformFilter('services')}
+                    className={`h-10 rounded-xl text-[12px] font-black transition cursor-pointer ${
+                      platformFilter === 'services'
+                        ? 'bg-gradient-to-r from-indigo-600 to-cyan-500 text-white shadow-sm'
+                        : 'text-slate-600 hover:bg-slate-50'
+                    }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <PlatformBadgeIcon platform={cat.platform} size={24} />
-                        <div className="min-w-0">
-                          <p className="text-[13px] font-black text-slate-900 leading-snug">
-                            {cat.name}
-                          </p>
-                          <p className="text-[10px] font-bold text-indigo-600">
-                            {cat.services.length} টি সার্ভিস {cat.isPremium ? '• ⭐ Premium' : ''}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => setCatModal({ mode: 'edit', data: { ...cat } })}
-                          className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center cursor-pointer"
-                        >
-                          <Pencil size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteCategory(cat.id)}
-                          className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center cursor-pointer"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    </div>
+                    ⚡ Service Selection ({platformServices.length})
+                  </button>
+                </div>
 
-                    {/* Services Inside Category */}
-                    <div className="space-y-2 pt-1 border-t border-slate-100">
-                      {cat.services.map((srv) => (
+                {/* CATEGORY SELECTION VIEW */}
+                {platformFilter === 'categories' && (
+                  <div className="space-y-2.5">
+                    {platformCategories.length === 0 ? (
+                      <div className="py-12 px-4 text-center bg-white rounded-[22px] border border-indigo-100 space-y-1.5">
+                        <p className="text-[13.5px] font-black text-slate-700">কোনো ক্যাটাগরি নেই</p>
+                        <p className="text-[11.5px] font-semibold text-slate-400">
+                          নিচের ফ্লোটিং <b>+</b> বাটনে ক্লিক করে নতুন ক্যাটাগরি যোগ করুন!
+                        </p>
+                      </div>
+                    ) : (
+                      platformCategories.map((cat) => (
                         <div
-                          key={srv.id}
-                          className="p-2.5 rounded-xl bg-slate-50 border border-indigo-50 flex items-center justify-between gap-2"
+                          key={cat.id}
+                          className="rounded-[20px] bg-white border border-indigo-100 p-3.5 shadow-xs flex items-center justify-between gap-2.5"
                         >
                           <div className="min-w-0">
-                            <p className="text-[11.5px] font-extrabold text-slate-800 leading-snug">
-                              <span className="text-indigo-600">#{srv.id}</span> · {srv.name}
-                            </p>
-                            <p className="text-[10px] font-bold text-slate-500 mt-0.5">
-                              ৳{srv.rateBdt}/1k • Min {srv.min} – Max {srv.max} • {srv.avgTime}
+                            <p className="text-[13px] font-black text-slate-900 leading-snug">{cat.name}</p>
+                            <p className="text-[10.5px] font-bold text-indigo-600 mt-0.5">
+                              {cat.services?.length || 0} টি সার্ভিস {cat.isNew ? '• NEW' : ''} {cat.isPremium ? '• ⭐ Premium' : ''}
                             </p>
                           </div>
-                          <div className="flex items-center gap-1 shrink-0">
+                          <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               type="button"
-                              onClick={() =>
-                                setSrvModal({
-                                  mode: 'edit',
-                                  categoryId: cat.id,
-                                  data: { ...srv, originalId: srv.id },
-                                })
-                              }
-                              className="w-7 h-7 rounded-lg bg-white border border-indigo-100 text-indigo-600 flex items-center justify-center cursor-pointer"
+                              onClick={() => setCatModal({ mode: 'edit', data: { ...cat } })}
+                              className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center cursor-pointer"
                             >
-                              <Pencil size={12} />
+                              <Pencil size={13} />
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleDeleteService(cat.id, srv.id)}
-                              className="w-7 h-7 rounded-lg bg-white border border-rose-100 text-rose-600 flex items-center justify-center cursor-pointer"
+                              onClick={() => handleDeleteCategory(cat.id)}
+                              className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center cursor-pointer"
                             >
-                              <Trash2 size={12} />
+                              <Trash2 size={13} />
                             </button>
                           </div>
                         </div>
-                      ))}
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSrvModal({
-                            mode: 'add',
-                            categoryId: cat.id,
-                            data: {
-                              id: Math.floor(700 + Math.random() * 299),
-                              name: '',
-                              rateBdt: '15.00',
-                              min: 50,
-                              max: 50000,
-                              avgTime: 'Instant ⚡',
-                              isInstant: true,
-                            },
-                          })
-                        }
-                        className="w-full h-9 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/50 text-indigo-700 text-[11.5px] font-extrabold flex items-center justify-center gap-1 cursor-pointer hover:bg-indigo-50"
-                      >
-                        <Plus size={13} /> Add Service to this Category
-                      </button>
-                    </div>
+                      ))
+                    )}
                   </div>
-                ))}
+                )}
+
+                {/* SERVICE SELECTION VIEW */}
+                {platformFilter === 'services' && (
+                  <div className="space-y-3">
+                    {platformCategories.length > 0 && (
+                      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                        <button
+                          type="button"
+                          onClick={() => setServiceCatFilter('all')}
+                          className={`shrink-0 h-8 px-3 rounded-full text-[11px] font-black border cursor-pointer ${
+                            serviceCatFilter === 'all'
+                              ? 'bg-indigo-600 text-white border-indigo-600'
+                              : 'bg-white text-slate-600 border-indigo-100'
+                          }`}
+                        >
+                          All ({platformServices.length})
+                        </button>
+                        {platformCategories.map((cat) => (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => setServiceCatFilter(cat.id)}
+                            className={`shrink-0 h-8 px-3 rounded-full text-[11px] font-extrabold border cursor-pointer max-w-[180px] truncate ${
+                              serviceCatFilter === cat.id
+                                ? 'bg-indigo-600 text-white border-indigo-600'
+                                : 'bg-white text-slate-600 border-indigo-100'
+                            }`}
+                          >
+                            {cat.name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {visiblePlatformServices.length === 0 ? (
+                      <div className="py-12 px-4 text-center bg-white rounded-[22px] border border-indigo-100 space-y-1.5">
+                        <p className="text-[13.5px] font-black text-slate-700">কোনো সার্ভিস নেই</p>
+                        <p className="text-[11.5px] font-semibold text-slate-400">
+                          নিচের ফ্লোটিং <b>+</b> বাটনে ক্লিক করে নতুন সার্ভিস যোগ করুন!
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {visiblePlatformServices.map((srv) => (
+                          <div
+                            key={`${srv.categoryId}-${srv.id}`}
+                            className="rounded-[20px] bg-white border border-indigo-100 p-3.5 shadow-xs flex items-start justify-between gap-2.5"
+                          >
+                            <div className="min-w-0 space-y-1">
+                              <span className="inline-block px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[9.5px] font-black max-w-full truncate">
+                                📁 {srv.categoryName}
+                              </span>
+                              <p className="text-[12.5px] font-black text-slate-900 leading-snug">
+                                <span className="text-indigo-600">#{srv.id}</span> · {srv.name || '(Unnamed)'}
+                              </p>
+                              <p className="text-[10.5px] font-bold text-slate-500">
+                                ৳{srv.rateBdt}/1k • Min {srv.min} – Max {srv.max} • {srv.avgTime}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSrvModal({
+                                    mode: 'edit',
+                                    categoryId: srv.categoryId,
+                                    data: { ...srv, originalId: srv.id },
+                                  })
+                                }
+                                className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center cursor-pointer"
+                              >
+                                <Pencil size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteService(srv.categoryId, srv.id)}
+                                className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center cursor-pointer"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* FLOATING PLUS (+) BUTTON — ADDS CATEGORY OR SERVICE BASED ON ACTIVE FILTER */}
+                <button
+                  type="button"
+                  aria-label="Add Category or Service"
+                  onClick={() => {
+                    if (platformFilter === 'categories') {
+                      setCatModal({
+                        mode: 'add',
+                        data: {
+                          platform: activePlatformId,
+                          name: '',
+                          isNew: true,
+                          isPremium: false,
+                        },
+                      });
+                    } else {
+                      if (platformCategories.length === 0) {
+                        showAdminToast('error', 'আগে একটি Category যোগ করুন, তারপর Service যোগ করতে পারবেন!');
+                        setPlatformFilter('categories');
+                        return;
+                      }
+                      const defaultCatId =
+                        serviceCatFilter !== 'all' ? serviceCatFilter : platformCategories[0].id;
+                      setSrvModal({
+                        mode: 'add',
+                        categoryId: defaultCatId,
+                        data: {
+                          id: Math.floor(700 + Math.random() * 299),
+                          name: '',
+                          rateBdt: '15.00',
+                          min: 50,
+                          max: 50000,
+                          avgTime: 'Instant ⚡',
+                          isInstant: true,
+                        },
+                      });
+                    }
+                  }}
+                  className="fixed bottom-[82px] right-[max(16px,calc(50%-199px))] z-40 w-14 h-14 rounded-full text-white flex items-center justify-center shadow-2xl active:scale-90 transition cursor-pointer border-2 border-white/80"
+                  style={{
+                    background: 'linear-gradient(135deg, #4338CA 0%, #0EA5E9 100%)',
+                    boxShadow: '0 12px 26px -6px rgba(79,70,229,0.75)',
+                  }}
+                >
+                  <Plus size={26} strokeWidth={2.8} />
+                </button>
               </div>
-            </div>
+            )
           )}
 
           {/* 3. DEPOSITS APPROVAL TAB */}
@@ -1057,6 +1265,24 @@ export default function AdminPanel({
                   <X size={16} />
                 </button>
               </div>
+              {srvModal.mode === 'add' && platformCategories.length > 0 && (
+                <div>
+                  <label className="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">
+                    Select Category *
+                  </label>
+                  <select
+                    value={srvModal.categoryId}
+                    onChange={(e) => setSrvModal({ ...srvModal, categoryId: e.target.value })}
+                    className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[12px] font-bold"
+                  >
+                    {platformCategories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">

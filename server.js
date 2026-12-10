@@ -1661,9 +1661,11 @@ app.post('/api/admin/categories/:id/services', async (req, res) => {
   const cat = memStore.categories.get(String(req.params.id));
   if (!cat) return res.status(404).json({ error: 'Category not found' });
   const d = req.body || {};
+  const cleanName = String(d.name || '').trim();
+  if (!cleanName) return res.status(400).json({ error: 'Service name is required' });
   const srv = {
     id: Number(d.id) || Math.floor(700 + Math.random() * 299),
-    name: String(d.name || '').trim(),
+    name: cleanName,
     rateBdt: Math.max(0.01, parseFloat(d.rateBdt) || 10),
     min: Math.max(1, parseInt(d.min, 10) || 10),
     max: Math.max(10, parseInt(d.max, 10) || 10000),
