@@ -42,6 +42,7 @@ import {
   SettingsPage,
 } from './components/UserPages';
 import AdminPanel from './components/AdminPanel';
+import ModalPortal from './components/ModalPortal';
 
 const ADMIN_SECRET_PATH = '/rnk-admin-vault-99x';
 
@@ -226,6 +227,9 @@ export default function App() {
 
   const [targetLink, setTargetLink] = useState('');
   const [quantity, setQuantity] = useState('');
+  const [submittingOrder, setSubmittingOrder] = useState(false);
+  const submittingOrderRef = useRef(false);
+  const [orderSuccessModal, setOrderSuccessModal] = useState(null);
   const [toast, setToast] = useState(null);
   const [showNotifications, setShowNotifications] = useState(false);
 
@@ -357,6 +361,8 @@ export default function App() {
 
   const handleConfirmOrder = async (e) => {
     e.preventDefault();
+    if (submittingOrderRef.current) return;
+
     if (!activeService || !activeCategory) {
       showToast('error', 'প্রথমে একটি সার্ভিস সিলেক্ট করুন।');
       return;
@@ -374,6 +380,17 @@ export default function App() {
       return;
     }
 
+    submittingOrderRef.current = true;
+    setSubmittingOrder(true);
+    try {
+      window?.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.('medium');
+    } catch (_) {}
+
+    const submittedLink = targetLink.trim();
+    const submittedQty = numericQty;
+    const submittedServiceName = activeService.name;
+    const submittedCategoryName = activeCategory.name;
+
     try {
       const res = await apiJson('/api/orders', {
         method: 'POST',
@@ -382,20 +399,39 @@ export default function App() {
           userName: tgUser.name,
           categoryId: activeCategory.id,
           serviceId: activeService.id,
-          link: targetLink.trim(),
-          quantity: numericQty,
+          link: submittedLink,
+          quantity: submittedQty,
         }),
       });
       if (res?.order) setOrders((prev) => [res.order, ...prev]);
+      const nextBal = res?.user ? Number(res.user.balanceBdt || 0) : Math.max(0, balanceBdt - totalChargeBdt);
       if (res?.user) {
-        setBalanceBdt(Number(res.user.balanceBdt || 0));
+        setBalanceBdt(nextBal);
         setTotalSpentBdt(Number(res.user.totalSpentBdt || 0));
       }
       setTargetLink('');
       setQuantity('');
-      showToast('success', `অর্ডার সফল! ${res.order?.id || ''} • Order Channel ও Admin-এ পাঠানো হয়েছে ✅`);
+      try {
+        window?.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.('success');
+      } catch (_) {}
+      setOrderSuccessModal({
+        id: res?.order?.id || 'RNK-ORDER',
+        serviceName: res?.order?.serviceName || submittedServiceName,
+        categoryName: res?.order?.categoryName || submittedCategoryName,
+        link: res?.order?.link || submittedLink,
+        quantity: res?.order?.quantity || submittedQty,
+        chargeBdt: Number(res?.order?.chargeBdt ?? totalChargeBdt),
+        status: res?.order?.status || 'Processing',
+        newBalanceBdt: nextBal,
+      });
     } catch (err) {
+      try {
+        window?.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.('error');
+      } catch (_) {}
       showToast('error', err.message || 'অর্ডার করতে সমস্যা হয়েছে।');
+    } finally {
+      submittingOrderRef.current = false;
+      setSubmittingOrder(false);
     }
   };
 
@@ -1400,17 +1436,119 @@ export default function App() {
 
                 <button
                   type="submit"
-                  className="w-full h-[52px] rounded-[18px] text-white font-black text-[14px] tracking-wide uppercase flex items-center justify-center gap-2 active:scale-[0.98] transition cursor-pointer"
+                  disabled={submittingOrder}
+                  className={`w-full h-[52px] rounded-[18px] text-white font-black text-[14px] tracking-wide uppercase flex items-center justify-center gap-2 transition ${
+                    submittingOrder
+                      ? 'opacity-80 cursor-not-allowed pointer-events-none'
+                      : 'active:scale-[0.98] cursor-pointer'
+                  }`}
                   style={{
-                    background: 'linear-gradient(100deg, #4338CA 0%, #6366F1 48%, #0EA5E9 100%)',
+                    background: submittingOrder
+                      ? 'linear-gradient(100deg, #4F46E5 0%, #0284C7 100%)'
+                      : 'linear-gradient(100deg, #4338CA 0%, #6366F1 48%, #0EA5E9 100%)',
                     boxShadow:
                       '0 12px 24px -8px rgba(79,70,229,0.65), inset 0 1.5px 0 rgba(255,255,255,0.45)',
                   }}
                 >
-                  <CheckCircle2 size={18} strokeWidth={2.5} />
-                  <span>CONFIRM ORDER</span>
+                  {submittingOrder ? (
+                    <>
+                      <Loader2 size={18} strokeWidth={2.6} className="animate-spin" />
+                      <span>PROCESSING ORDER...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 size={18} strokeWidth={2.5} />
+                      <span>CONFIRM ORDER</span>
+                    </>
+                  )}
                 </button>
               </form>
+
+              {/* Order Success Popup Modal */}
+              <ModalPortal open={Boolean(orderSuccessModal)}>
+                {orderSuccessModal && (
+                  <div
+                    className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+                    onClick={() => setOrderSuccessModal(null)}
+                  >
+                    <div
+                      className="w-full max-w-[360px] rounded-[28px] bg-white border border-emerald-100 p-5 shadow-2xl space-y-4 text-center max-h-[88dvh] overflow-y-auto"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div
+                        className="w-16 h-16 mx-auto rounded-full flex items-center justify-center text-white shadow-lg"
+                        style={{ background: 'linear-gradient(135deg, #059669 0%, #10B981 55%, #0EA5E9 100%)' }}
+                      >
+                        <CheckCircle2 size={32} strokeWidth={2.4} />
+                      </div>
+
+                      <div className="space-y-1">
+                        <span className="inline-block px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10.5px] font-black uppercase tracking-wider">
+                          ORDER CONFIRMED
+                        </span>
+                        <h3 className="text-[17px] font-black text-slate-900">
+                          অর্ডার সফলভাবে সাবমিট হয়েছে!
+                        </h3>
+                        <p className="text-[11.5px] font-medium text-slate-500 leading-relaxed">
+                          আপনার অর্ডারটি প্রসেসিংয়ে পাঠানো হয়েছে। Orders ট্যাব থেকে লাইভ স্ট্যাটাস দেখতে পারবেন।
+                        </p>
+                      </div>
+
+                      <div className="rounded-2xl bg-[#F4F7FF] border border-indigo-100 p-3.5 text-left space-y-2 text-[11.5px]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-slate-500 font-bold">Order ID:</span>
+                          <span className="font-mono font-black text-indigo-700">{orderSuccessModal.id}</span>
+                        </div>
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-slate-500 font-bold shrink-0">সার্ভিস:</span>
+                          <span className="font-extrabold text-slate-900 text-right line-clamp-2">
+                            {orderSuccessModal.serviceName}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-slate-500 font-bold">পরিমাণ (Qty):</span>
+                          <span className="font-black text-slate-900 tabular-nums">
+                            {Number(orderSuccessModal.quantity).toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-slate-500 font-bold">মোট চার্জ:</span>
+                          <span className="font-black text-rose-600 tabular-nums">
+                            {formatPrice(orderSuccessModal.chargeBdt)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-indigo-100">
+                          <span className="text-slate-500 font-bold">অবশিষ্ট ব্যালেন্স:</span>
+                          <span className="font-black text-emerald-600 tabular-nums">
+                            {formatPrice(orderSuccessModal.newBalanceBdt)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOrderSuccessModal(null);
+                            setActiveTab('orders');
+                          }}
+                          className="h-11 rounded-2xl text-white font-black text-[12px] cursor-pointer active:scale-95 transition"
+                          style={{ background: 'linear-gradient(100deg, #4338CA 0%, #0EA5E9 100%)' }}
+                        >
+                          অর্ডার দেখুন
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOrderSuccessModal(null)}
+                          className="h-11 rounded-2xl bg-slate-100 text-slate-700 font-black text-[12px] cursor-pointer active:scale-95 transition"
+                        >
+                          ঠিক আছে
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </ModalPortal>
             </>
           )}
 
