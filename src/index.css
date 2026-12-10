@@ -41,9 +41,17 @@
 }
 
 @keyframes tabFadeIn {
-  0% { opacity: 0; transform: translateY(8px) scale(0.99); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
 }
 .animate-tab-in {
-  animation: tabFadeIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: tabFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

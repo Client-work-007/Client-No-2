@@ -1010,7 +1010,7 @@ export function FundsPage({
   /* ==================== FULL-SCREEN DEDICATED ADD MONEY PAGE ==================== */
   if (checkoutMethod) {
     return (
-      <div className="space-y-4 pb-6">
+      <div className="space-y-4 pb-10 animate-tab-in">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -1112,12 +1112,13 @@ export function FundsPage({
                   const numIn = parseFloat(cryptoInputAmt);
                   const calcBdt = Number.isFinite(numIn) && numIn > 0 ? numIn * liveRate : 0;
                   return (
-                    <div className="rounded-[22px] bg-white border border-indigo-100 p-4 shadow-xs space-y-2.5">
+                    <div className="rounded-[24px] bg-white/95 border border-indigo-100/90 p-4 shadow-[0_12px_28px_-14px_rgba(79,70,229,0.24)] space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <label className="text-[10.5px] font-extrabold text-indigo-700 uppercase">
-                          কত {isGram ? 'GRAM' : 'USDT'} ডিপোজিট করবেন? (লাইভ ক্যালকুলেটর)
+                        <label className="text-[11px] font-black text-slate-800 flex items-center gap-1.5">
+                          <span className="w-5 h-5 rounded-lg bg-indigo-100 text-indigo-700 text-[10px] font-black flex items-center justify-center">৳</span>
+                          <span>কত {isGram ? 'GRAM' : 'USDT'} ডিপোজিট করবেন?</span>
                         </label>
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-black border border-emerald-200">
+                        <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-black border border-emerald-200 shrink-0">
                           1 {isGram ? 'GRAM' : 'USDT'} = ৳{liveRate.toFixed(2)}
                         </span>
                       </div>
@@ -1127,12 +1128,15 @@ export function FundsPage({
                         min="0"
                         value={cryptoInputAmt}
                         onChange={(e) => setCryptoInputAmt(e.target.value)}
-                        placeholder={isGram ? 'যেমন: 100 GRAM' : 'যেমন: 5 USDT'}
-                        className="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-indigo-200 focus:border-indigo-500 focus:outline-none text-[14px] font-black text-slate-900"
+                        placeholder={isGram ? 'পরিমাণ লিখুন (যেমন: 100 GRAM)' : 'পরিমাণ লিখুন (যেমন: 5 USDT)'}
+                        className="w-full h-12 px-4 rounded-2xl bg-slate-50/90 border border-indigo-200/80 focus:border-indigo-500 focus:bg-white focus:outline-none text-[15px] font-black text-slate-900 transition"
                       />
-                      <div className="rounded-xl bg-emerald-50/80 border border-emerald-200 px-3.5 py-2.5 flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-emerald-800">আপনার ব্যালেন্সে যোগ হবে:</span>
-                        <span className="text-[16px] font-black text-emerald-700 tabular-nums">
+                      <div
+                        className="rounded-2xl px-4 py-3 flex items-center justify-between border border-emerald-200/80"
+                        style={{ background: 'linear-gradient(135deg, #ECFDF5 0%, #F0FDF4 100%)' }}
+                      >
+                        <span className="text-[11.5px] font-extrabold text-emerald-800">আপনার ব্যালেন্সে যোগ হবে:</span>
+                        <span className="text-[18px] font-black text-emerald-700 tabular-nums">
                           ৳{calcBdt.toFixed(2)}
                         </span>
                       </div>
@@ -1140,18 +1144,19 @@ export function FundsPage({
                   );
                 })()}
 
-                <div className="rounded-[22px] bg-white border border-indigo-100 p-4 shadow-xs space-y-2">
-                  <p className="text-[10.5px] font-extrabold text-indigo-700 uppercase">
-                    ১. {checkoutMethod.id === 'gram_ton' ? 'GRAM (TON) Deposit Address' : 'USDT (BEP-20) Deposit Address'}
+                <div className="rounded-[24px] bg-white/95 border border-indigo-100/90 p-4 shadow-[0_12px_28px_-14px_rgba(79,70,229,0.22)] space-y-2.5">
+                  <p className="text-[10.5px] font-black text-indigo-700 uppercase tracking-wide flex items-center gap-1.5">
+                    <span className="w-5 h-5 rounded-lg bg-indigo-600 text-white text-[10px] flex items-center justify-center">01</span>
+                    <span>{checkoutMethod.id === 'gram_ton' ? 'GRAM (TON) Deposit Address' : 'USDT (BEP-20) Deposit Address'}</span>
                   </p>
-                  <div className="rounded-xl bg-indigo-50/75 border border-indigo-200/80 p-3 flex items-center justify-between gap-2">
+                  <div className="rounded-2xl bg-indigo-50/75 border border-indigo-200/80 p-3 flex items-center justify-between gap-2">
                     <code className="text-[11.5px] font-black text-slate-900 break-all">
                       {tpInitData.depositAddress}
                     </code>
                     <button
                       type="button"
                       onClick={() => copyVal('addr', tpInitData.depositAddress)}
-                      className="shrink-0 px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                      className="shrink-0 px-3 py-2 rounded-xl bg-indigo-600 text-white text-[11px] font-black flex items-center gap-1 shadow-xs active:scale-95 transition cursor-pointer"
                     >
                       {copiedKey === 'addr' ? <Check size={12} /> : <Copy size={12} />}
                       <span>{copiedKey === 'addr' ? 'Copied' : 'Copy'}</span>

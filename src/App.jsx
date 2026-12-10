@@ -865,7 +865,7 @@ export default function App() {
         )}
 
         {/* ==================== MAIN SCROLLABLE CONTENT ==================== */}
-        <main key={activeTab} className="relative z-10 flex-1 px-3.5 pt-3.5 pb-32 space-y-4 animate-tab-in">
+        <main key={activeTab} className="relative z-10 flex-1 px-3.5 pt-3.5 pb-36 space-y-4 animate-tab-in">
           {activeTab === 'home' && (
             <>
               {/* 1. RONUK HERO BANNER */}

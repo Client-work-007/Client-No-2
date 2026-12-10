@@ -322,18 +322,34 @@ async function dbDelete(collection, id) {
 async function initStore() {
   if (supabase) {
     try {
-      const { data, error } = await supabase.from('ronuk_docs').select('collection, id, data');
-      if (!error && Array.isArray(data)) {
-        supabaseReady = true;
-        for (const row of data) {
-          if (memStore[row.collection]) {
-            memStore[row.collection].set(String(row.id), row.data || {});
-          }
+      const PAGE_SIZE = 1000;
+      let offset = 0;
+      let totalLoaded = 0;
+      while (true) {
+        const { data, error } = await supabase
+          .from('ronuk_docs')
+          .select('collection, id, data')
+          .range(offset, offset + PAGE_SIZE - 1);
+        if (error) {
+          supabaseLastError = error.message || 'Table ronuk_docs query failed';
+          console.warn('[Supabase] Table ronuk_docs not ready yet — run supabase_schema.sql in Supabase SQL Editor. Using memory store until table exists:', supabaseLastError);
+          supabaseReady = false;
+          break;
         }
-        console.log(`[Supabase] ✓ Loaded ${data.length} docs from ronuk_docs.`);
-      } else {
-        supabaseLastError = error?.message || 'Table ronuk_docs query failed';
-        console.warn('[Supabase] Table ronuk_docs not ready yet — run supabase_schema.sql in Supabase SQL Editor. Using memory store until table exists:', supabaseLastError);
+        supabaseReady = true;
+        if (Array.isArray(data) && data.length > 0) {
+          for (const row of data) {
+            if (memStore[row.collection]) {
+              memStore[row.collection].set(String(row.id), row.data || {});
+            }
+          }
+          totalLoaded += data.length;
+        }
+        if (!Array.isArray(data) || data.length < PAGE_SIZE) break;
+        offset += PAGE_SIZE;
+      }
+      if (supabaseReady) {
+        console.log(`[Supabase] ✓ Loaded ALL ${totalLoaded} docs from ronuk_docs (paginated).`);
       }
     } catch (e) {
       supabaseLastError = e?.message || 'Supabase connection failed';
