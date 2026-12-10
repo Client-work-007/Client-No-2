@@ -960,85 +960,88 @@ export default function App() {
 
   if (initialLoading) {
     return (
-      <div className="min-h-screen w-full flex justify-center bg-[#070B1E]">
+      <div className="min-h-screen w-full flex justify-center bg-gradient-to-b from-[#DFE7FF] via-[#ECF2FF] to-[#E3F0FF]">
         <div
-          className="relative w-full max-w-[430px] min-h-screen flex flex-col items-center justify-center p-6 text-center overflow-hidden"
+          className="relative w-full max-w-[430px] min-h-screen flex flex-col items-center justify-center p-6 text-center overflow-hidden shadow-[0_24px_60px_-12px_rgba(67,56,202,0.2)]"
           style={{
             background:
-              'radial-gradient(circle at 20% 15%, #312E81 0%, #0F172A 48%, #050816 100%)',
+              'linear-gradient(160deg, #EEF2FF 0%, #F8FAFF 46%, #E0F2FE 100%)',
           }}
         >
-          {/* Ambient Floating Glowing Orbs */}
-          <div className="pointer-events-none absolute -top-20 -left-16 w-64 h-64 rounded-full bg-indigo-600/30 blur-3xl animate-loader-orb" />
+          {/* Soft Pastel Ambient Orbs (Light Mode) */}
+          <div className="pointer-events-none absolute -top-24 -left-20 w-72 h-72 rounded-full bg-indigo-400/25 blur-3xl animate-loader-orb" />
           <div
-            className="pointer-events-none absolute -bottom-24 -right-16 w-72 h-72 rounded-full bg-cyan-500/25 blur-3xl animate-loader-orb"
-            style={{ animationDelay: '1.6s' }}
+            className="pointer-events-none absolute -bottom-24 -right-20 w-72 h-72 rounded-full bg-cyan-400/25 blur-3xl animate-loader-orb"
+            style={{ animationDelay: '1.5s' }}
           />
-          <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-56 h-56 rounded-full bg-violet-500/15 blur-2xl animate-pulse" />
+          <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-60 h-60 rounded-full bg-sky-300/20 blur-2xl animate-pulse" />
 
-          <div className="relative z-10 flex flex-col items-center gap-6 w-full max-w-[290px]">
-            {/* Dual Counter-Rotating Neon Rings + Brand Logo */}
-            <div className="relative w-32 h-32 flex items-center justify-center">
+          {/* Frosted Glass Center Card */}
+          <div className="relative z-10 w-full max-w-[310px] rounded-[34px] bg-white/80 backdrop-blur-xl border border-white shadow-[0_24px_55px_-16px_rgba(79,70,229,0.28)] px-6 py-8 flex flex-col items-center gap-5">
+            {/* Dual Counter-Rotating Indigo-Cyan Rings + Fast Preloaded Logo */}
+            <div className="relative w-28 h-28 flex items-center justify-center">
               <div
                 className="absolute inset-0 rounded-full animate-loader-spin"
                 style={{
                   background:
-                    'conic-gradient(from 0deg, transparent 0%, #38BDF8 28%, #818CF8 55%, transparent 72%)',
-                  padding: '2.5px',
+                    'conic-gradient(from 0deg, transparent 0%, #4F46E5 30%, #0EA5E9 60%, transparent 78%)',
                   WebkitMask:
-                    'radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px))',
-                  mask: 'radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px))',
+                    'radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 2.5px))',
+                  mask: 'radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 2.5px))',
                 }}
               />
               <div
-                className="absolute inset-2.5 rounded-full animate-loader-spin-rev opacity-70"
+                className="absolute inset-2 rounded-full animate-loader-spin-rev opacity-75"
                 style={{
                   background:
-                    'conic-gradient(from 180deg, transparent 0%, #22D3EE 25%, transparent 55%, #A78BFA 80%, transparent 100%)',
+                    'conic-gradient(from 180deg, transparent 0%, #38BDF8 28%, transparent 55%, #818CF8 82%, transparent 100%)',
                   WebkitMask:
                     'radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px))',
                   mask: 'radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px))',
                 }}
               />
-              <div className="relative w-[84px] h-[84px] rounded-[26px] p-[2.5px] bg-gradient-to-br from-cyan-300 via-indigo-400 to-fuchsia-400 shadow-[0_0_40px_rgba(56,189,248,0.45)]">
+              <div className="relative w-[78px] h-[78px] rounded-[24px] p-[2.5px] bg-gradient-to-br from-indigo-600 via-sky-500 to-cyan-400 shadow-[0_12px_28px_-6px_rgba(79,70,229,0.45)]">
                 <img
                   src="/ronuk-logo.jpg"
                   alt={BRAND_NAME}
-                  className="w-full h-full rounded-[23px] object-cover"
+                  loading="eager"
+                  decoding="sync"
+                  fetchPriority="high"
+                  className="w-full h-full rounded-[21.5px] object-cover bg-indigo-950"
                 />
               </div>
             </div>
 
-            {/* Brand Title & Official Pill */}
-            <div className="space-y-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-cyan-300/25 text-cyan-200 text-[9.5px] font-black tracking-[0.2em] uppercase">
-                <Sparkles size={10} className="text-cyan-300" />
+            {/* Brand Title & Official Badge */}
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200/80 text-indigo-700 text-[9.5px] font-black tracking-[0.18em] uppercase">
+                <Sparkles size={10} className="text-indigo-600" />
                 OFFICIAL SMM PANEL
               </span>
-              <h1 className="text-[22px] font-black tracking-wide text-white drop-shadow-[0_4px_16px_rgba(56,189,248,0.35)]">
+              <h1 className="text-[21px] font-black tracking-wide text-slate-900">
                 {BRAND_NAME}
               </h1>
             </div>
 
-            {/* Premium Shimmer Progress Bar + Live Stage */}
-            <div className="w-full space-y-2.5">
-              <div className="relative h-2 w-full rounded-full bg-white/10 overflow-hidden border border-white/10">
+            {/* Glossy Light-Mode Shimmer Progress Bar + Live Status */}
+            <div className="w-full space-y-2.5 pt-1">
+              <div className="relative h-2 w-full rounded-full bg-indigo-100/90 overflow-hidden border border-indigo-200/60">
                 <div
                   className="absolute inset-y-0 w-2/5 rounded-full animate-loader-shimmer"
                   style={{
-                    background: 'linear-gradient(90deg, #6366F1 0%, #38BDF8 55%, #A5F3FC 100%)',
-                    boxShadow: '0 0 14px rgba(56,189,248,0.85)',
+                    background: 'linear-gradient(90deg, #4338CA 0%, #6366F1 50%, #0EA5E9 100%)',
+                    boxShadow: '0 0 12px rgba(79,70,229,0.55)',
                   }}
                 />
               </div>
-              <div className="flex items-center justify-center gap-2 text-[11.5px] font-bold text-slate-300">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+              <div className="inline-flex items-center justify-center gap-2 px-3 py-1 rounded-full bg-slate-50 border border-slate-200/80 text-[11px] font-bold text-slate-600">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0" />
                 <span>{loadingStage}</span>
               </div>
             </div>
           </div>
 
-          <p className="absolute bottom-7 text-[10px] font-bold tracking-widest uppercase text-slate-500">
+          <p className="absolute bottom-7 text-[10px] font-extrabold tracking-[0.2em] uppercase text-indigo-400/90">
             Secured · Fast · Automated
           </p>
         </div>

@@ -422,6 +422,28 @@ async function initStore() {
   if (!existingSettings.seededTiktokCoins && !memStore.premiumProducts.has('prem-tiktok-coins')) {
     await dbSet('premiumProducts', 'prem-tiktok-coins', DEFAULT_PREMIUM_PRODUCTS[0]);
   }
+  // One-time pre-launch test history cleanup (preserves users, services, categories, premium, settings)
+  if (!existingSettings.cleanedTestHistoryV1) {
+    const clearCollections = ['orders', 'deposits', 'withdraws', 'referrals', 'broadcasts'];
+    for (const col of clearCollections) {
+      memStore[col].clear();
+      if (supabase && supabaseReady) {
+        await supabase.from('ronuk_docs').delete().eq('collection', col);
+      }
+    }
+    for (const [uid, u] of memStore.users.entries()) {
+      const resetUser = {
+        ...u,
+        balanceBdt: 0,
+        totalDepositBdt: 0,
+        totalSpentBdt: 0,
+        referralEarningsBdt: 0,
+      };
+      await dbSet('users', uid, resetUser);
+    }
+    console.log('[Init] One-time pre-launch test history cleared (orders/deposits/balances reset to 0, users & settings preserved).');
+  }
+
   const liveUsdtRate = Number(existingSettings.usdtRateBdt) > 0 ? Number(existingSettings.usdtRateBdt) : USDT_RATE_BDT;
   const liveGramRate = Number(existingSettings.gramRateBdt) > 0 ? Number(existingSettings.gramRateBdt) : GRAM_RATE_BDT;
   const mergedSettings = {
@@ -437,6 +459,7 @@ async function initStore() {
     forceJoinChannels: Array.isArray(existingSettings.forceJoinChannels) ? existingSettings.forceJoinChannels : [],
     adminOtpTelegramId: String(existingSettings.adminOtpTelegramId || DEFAULT_ADMIN_OTP_TG_ID).trim() || DEFAULT_ADMIN_OTP_TG_ID,
     seededTiktokCoins: true,
+    cleanedTestHistoryV1: true,
   };
   await dbSet('settings', 'main', mergedSettings);
 }
