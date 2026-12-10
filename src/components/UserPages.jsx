@@ -424,6 +424,8 @@ export function PremiumPage({
   const [selectedPlanId, setSelectedPlanId] = useState('');
   const [qty, setQty] = useState(1);
   const [buyerNote, setBuyerNote] = useState('');
+  const [tiktokUsername, setTiktokUsername] = useState('');
+  const [tiktokPassword, setTiktokPassword] = useState('');
   const [buying, setBuying] = useState(false);
   const [buyErr, setBuyErr] = useState('');
   const [successOrder, setSuccessOrder] = useState(null);
@@ -449,6 +451,8 @@ export function PremiumPage({
     setSelectedPlanId(prod.plans?.[0]?.id || '');
     setQty(1);
     setBuyerNote('');
+    setTiktokUsername('');
+    setTiktokPassword('');
     setBuyErr('');
     scrollPageTop();
   };
@@ -462,6 +466,11 @@ export function PremiumPage({
 
   const handleConfirmBuy = async () => {
     if (!selectedProd || !activePlan || buying) return;
+    const isTikTokCoin = selectedProd.platform === 'tiktok_coin';
+    if (isTikTokCoin && (!tiktokUsername.trim() || !tiktokPassword.trim())) {
+      setBuyErr('অনুগ্রহ করে আপনার TikTok Username এবং Password দুটোই দিন।');
+      return;
+    }
     if (balanceBdt < totalChargeBdt) {
       setBuyErr(`পর্যাপ্ত ব্যালেন্স নেই! প্রয়োজন ${formatPrice(totalChargeBdt)}, আপনার ব্যালেন্স ${formatPrice(balanceBdt)}।`);
       return;
@@ -474,6 +483,9 @@ export function PremiumPage({
         planId: activePlan.id,
         quantity: qty,
         buyerNote: buyerNote.trim(),
+        ...(isTikTokCoin
+          ? { tiktokUsername: tiktokUsername.trim(), tiktokPassword: tiktokPassword.trim() }
+          : {}),
       });
       setSelectedProd(null);
       setSuccessOrder(created);
@@ -567,25 +579,53 @@ export function PremiumPage({
           </div>
         </div>
 
-        {/* Optional Note */}
-        <div className="rounded-[22px] bg-white border border-indigo-100 p-4 shadow-xs space-y-1.5">
-          <label className="block text-[10.5px] font-extrabold text-slate-600 uppercase">
-            {selectedProd.platform === 'tiktok_coin'
-              ? 'TikTok Username / Profile Link (ঐচ্ছিক)'
-              : 'নোট / ইমেইল / ইউজারনেম (ঐচ্ছিক)'}
-          </label>
-          <input
-            type="text"
-            value={buyerNote}
-            onChange={(e) => setBuyerNote(e.target.value)}
-            placeholder={
-              selectedProd.platform === 'tiktok_coin'
-                ? '@username বা TikTok লিংক দিন...'
-                : 'যদি কোনো বিশেষ তথ্য দিতে চান...'
-            }
-            className="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-indigo-200 focus:border-indigo-500 focus:outline-none text-[12.5px] font-semibold"
-          />
-        </div>
+        {/* TikTok Login Inputs (Required for TikTok Coins) OR Optional Note */}
+        {selectedProd.platform === 'tiktok_coin' ? (
+          <div className="rounded-[22px] bg-white border border-amber-200 p-4 shadow-xs space-y-3">
+            <p className="text-[11px] font-black text-amber-800 uppercase flex items-center gap-1.5">
+              <KeyRound size={13} /> ৩. আপনার TikTok অ্যাকাউন্ট তথ্য (বাধ্যতামূলক)
+            </p>
+            <div>
+              <label className="block text-[10.5px] font-extrabold text-slate-600 uppercase mb-1">
+                TikTok Username / Email / Phone <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={tiktokUsername}
+                onChange={(e) => setTiktokUsername(e.target.value)}
+                placeholder="@username বা ইমেইল/নাম্বার দিন..."
+                className="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-indigo-200 focus:border-indigo-500 focus:outline-none text-[13px] font-bold text-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-[10.5px] font-extrabold text-slate-600 uppercase mb-1">
+                TikTok Password <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={tiktokPassword}
+                onChange={(e) => setTiktokPassword(e.target.value)}
+                placeholder="আপনার TikTok পাসওয়ার্ড দিন..."
+                className="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-indigo-200 focus:border-indigo-500 focus:outline-none text-[13px] font-bold text-slate-900"
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-[22px] bg-white border border-indigo-100 p-4 shadow-xs space-y-1.5">
+            <label className="block text-[10.5px] font-extrabold text-slate-600 uppercase">
+              নোট / ইমেইল / ইউজারনেম (ঐচ্ছিক)
+            </label>
+            <input
+              type="text"
+              value={buyerNote}
+              onChange={(e) => setBuyerNote(e.target.value)}
+              placeholder="যদি কোনো বিশেষ তথ্য দিতে চান..."
+              className="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-indigo-200 focus:border-indigo-500 focus:outline-none text-[12.5px] font-semibold"
+            />
+          </div>
+        )}
 
         {/* Total Summary */}
         <div className="rounded-[22px] bg-indigo-50/85 border-2 border-indigo-200 p-4 flex items-center justify-between">

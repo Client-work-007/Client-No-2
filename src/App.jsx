@@ -484,7 +484,7 @@ export default function App() {
     await loadAdminOverview();
   };
 
-  const handleBuyPremium = async ({ productId, planId, quantity: qty, buyerNote }) => {
+  const handleBuyPremium = async ({ productId, planId, quantity: qty, buyerNote, tiktokUsername, tiktokPassword }) => {
     const res = await apiJson('/api/premium-orders', {
       method: 'POST',
       body: JSON.stringify({
@@ -494,6 +494,8 @@ export default function App() {
         planId,
         quantity: qty,
         buyerNote,
+        tiktokUsername,
+        tiktokPassword,
       }),
     });
     if (res?.order) {

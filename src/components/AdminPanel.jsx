@@ -1212,6 +1212,13 @@ export default function AdminPanel({
 
                     {isPremium ? (
                       <>
+                        {(ord.tiktokUsername || ord.tiktokPassword) && (
+                          <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-bold text-amber-950 space-y-0.5">
+                            <p className="text-[10px] font-black text-amber-700 uppercase">🎵 Customer TikTok Login</p>
+                            <p>👤 User: <code className="text-indigo-700">{ord.tiktokUsername || '-'}</code></p>
+                            <p>🔑 Pass: <code className="text-indigo-700">{ord.tiktokPassword || '-'}</code></p>
+                          </div>
+                        )}
                         {ord.buyerNote && (
                           <p className="text-[11px] font-semibold text-slate-600 bg-slate-50 px-2.5 py-1 rounded-lg">
                             📝 Note: {ord.buyerNote}

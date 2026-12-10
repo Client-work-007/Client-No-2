@@ -690,6 +690,14 @@ function buildOrderChannelHtml(ord, statusBanner = '') {
       `📦 <b>Quantity:</b> <b>${Number(ord.quantity || 1)}</b>`,
       `💰 <b>Paid:</b> <b>৳${Number(ord.chargeBdt).toFixed(2)}</b></blockquote>`,
     ];
+    if (ord.tiktokUsername || ord.tiktokPassword) {
+      lines.push(
+        '',
+        `🎵 <b>Customer TikTok Login:</b>`,
+        `👤 <b>Username:</b> <code>${escapeHtml(ord.tiktokUsername || '-')}</code>`,
+        `🔑 <b>Password:</b> <code>${escapeHtml(ord.tiktokPassword || '-')}</code>`
+      );
+    }
     if (ord.buyerNote) {
       lines.push('', `📝 <b>Customer Note:</b> <code>${escapeHtml(ord.buyerNote)}</code>`);
     }
@@ -1058,12 +1066,18 @@ app.post('/api/orders', async (req, res) => {
 
 app.post('/api/premium-orders', async (req, res) => {
   try {
-    const { userId, userName, productId, planId, quantity, buyerNote } = req.body || {};
+    const { userId, userName, productId, planId, quantity, buyerNote, tiktokUsername, tiktokPassword } = req.body || {};
     const uid = String(userId || '8799135330').trim();
     const product = memStore.premiumProducts.get(String(productId));
     if (!product) return res.status(400).json({ error: 'Premium product not found' });
     const plan = (product.plans || []).find((p) => String(p.id) === String(planId));
     if (!plan) return res.status(400).json({ error: 'Selected package/duration not found' });
+
+    const cleanTtUser = String(tiktokUsername || '').trim();
+    const cleanTtPass = String(tiktokPassword || '').trim();
+    if (product.platform === 'tiktok_coin' && (!cleanTtUser || !cleanTtPass)) {
+      return res.status(400).json({ error: 'TikTok Coins অর্ডারের জন্য TikTok Username এবং Password দুটোই বাধ্যতামূলক।' });
+    }
 
     const qty = parseInt(quantity, 10);
     if (!Number.isFinite(qty) || qty < 1 || qty > 50) {
@@ -1099,8 +1113,10 @@ app.post('/api/premium-orders', async (req, res) => {
       categoryName: 'Premium Subscription',
       serviceId: 'PRO',
       serviceName: `${product.title} — ${plan.label}`,
-      link: cleanNote || `${product.title} (${plan.label})`,
+      link: cleanNote || cleanTtUser || `${product.title} (${plan.label})`,
       buyerNote: cleanNote,
+      tiktokUsername: cleanTtUser,
+      tiktokPassword: cleanTtPass,
       quantity: qty,
       chargeBdt,
       status: 'Processing',
