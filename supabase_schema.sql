@@ -8,3 +8,6 @@ create table if not exists public.ronuk_docs (
 );
 
 create index if not exists idx_ronuk_docs_collection on public.ronuk_docs (collection);
+
+alter table public.ronuk_docs disable row level security;
+grant all on table public.ronuk_docs to anon, authenticated, service_role;
