@@ -1422,98 +1422,121 @@ export function FundsPage({
   }
 
   return (
-    <div className="space-y-4">
-      {/* Deposit Bonus Level Bar */}
-      <div className="rounded-[20px] bg-white border border-indigo-100 p-3.5 shadow-xs space-y-2">
-        <div className="flex items-center justify-between gap-2 text-[11.5px]">
-          <span className="font-extrabold text-slate-800 flex items-center gap-1.5">
-            <Gift size={15} className="text-rose-500" />
-            ডিপোজিট বোনাস লেভেল
-          </span>
-          <span className="font-extrabold text-indigo-700 text-right">
-            {balanceBdt >= 500 ? '🎉 ৫% ডিপোজিট বোনাস আনলকড!' : '৫০০+ টাকায় ৫% বোনাস শুরু!'}
-          </span>
-        </div>
-        <div className="h-2 rounded-full bg-indigo-50 overflow-hidden">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-cyan-400 transition-all"
-            style={{ width: `${Math.min(100, (balanceBdt / 500) * 100)}%` }}
-          />
-        </div>
-      </div>
-
-      {/* Glossy Indigo-Cyan Wallet Card */}
+    <div className="space-y-3">
+      {/* Compact Premium Wallet + Deposit Bonus Card */}
       <div
-        className="relative overflow-hidden rounded-[24px] p-5 text-white shadow-[0_16px_34px_-10px_rgba(79,70,229,0.55)]"
+        className="relative overflow-hidden rounded-[24px] p-4 text-white shadow-[0_16px_34px_-10px_rgba(79,70,229,0.52)]"
         style={{
-          background: 'linear-gradient(135deg, #1E1B4B 0%, #4338CA 48%, #0EA5E9 100%)',
+          background: 'linear-gradient(135deg, #1E1B4B 0%, #4338CA 50%, #0EA5E9 100%)',
         }}
       >
-        <div className="pointer-events-none absolute -top-8 -right-8 w-36 h-36 rounded-full bg-cyan-300/25 blur-2xl" />
-        <div className="flex items-center justify-between mb-4">
-          <div className="w-10 h-7 rounded-lg bg-gradient-to-br from-amber-300 to-yellow-500 shadow-inner" />
-          <span className="text-[12px] font-black tracking-wide text-white/95">
-            {BRAND_NAME} 🇧🇩
-          </span>
+        <div className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-cyan-300/25 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-10 -left-8 w-28 h-28 rounded-full bg-indigo-400/20 blur-2xl" />
+
+        <div className="relative flex items-start justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-cyan-200/90">
+              CURRENT BALANCE
+            </p>
+            <p className="text-[28px] font-black tracking-tight leading-tight mt-0.5 tabular-nums">
+              {formatPrice(balanceBdt)}
+            </p>
+          </div>
+          <div className="flex flex-col items-end gap-1.5">
+            <span className="px-2.5 py-0.5 rounded-full bg-white/18 backdrop-blur-xs border border-white/25 text-[10.5px] font-black">
+              {selectedCurrency.code} 🇧🇩
+            </span>
+            <span className="text-[9.5px] font-extrabold tracking-wide text-indigo-100/80">
+              {BRAND_NAME}
+            </span>
+          </div>
         </div>
-        <p className="text-[10.5px] font-bold uppercase tracking-widest text-indigo-100/80">
-          CURRENT BALANCE
-        </p>
-        <p className="text-[30px] font-black tracking-tight leading-tight mt-0.5 tabular-nums">
-          {formatPrice(balanceBdt)}
-        </p>
-        <div className="flex items-center justify-between mt-4 pt-3 border-t border-white/15">
-          <span className="text-[10px] font-extrabold tracking-widest uppercase text-indigo-100/75">
-            WALLET CARD
-          </span>
-          <span className="px-3 py-1 rounded-full bg-white/18 backdrop-blur-xs text-[11px] font-black">
-            {selectedCurrency.code}
-          </span>
+
+        {/* Inline Deposit Bonus Progress */}
+        <div className="relative mt-3 pt-2.5 border-t border-white/15 space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-[10.5px]">
+            <span className="font-extrabold text-white/90 flex items-center gap-1">
+              <Gift size={12} className="text-amber-300" />
+              ডিপোজিট বোনাস
+            </span>
+            <span className="font-black text-cyan-200">
+              {balanceBdt >= 500 ? '🎉 ৫% বোনাস আনলকড!' : '৫০০+ টাকায় ৫% বোনাস!'}
+            </span>
+          </div>
+          <div className="h-1.5 rounded-full bg-white/18 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-amber-300 via-cyan-300 to-emerald-300 transition-all"
+              style={{ width: `${Math.min(100, Math.max(6, (balanceBdt / 500) * 100))}%` }}
+            />
+          </div>
         </div>
       </div>
 
-      {/* Select Payment Method */}
+      {/* Premium 2x2 Payment Method Grid (All 4 Visible Without Scrolling!) */}
       <div className="space-y-2.5">
-        <div className="flex items-center gap-1.5 px-0.5 text-[11px] font-extrabold tracking-wider text-slate-600 uppercase">
-          <CreditCard size={14} className="text-indigo-600" />
-          <span>SELECT PAYMENT METHOD (ADMIN APPROVAL)</span>
+        <div className="flex items-center justify-between px-0.5">
+          <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold tracking-wider text-slate-600 uppercase">
+            <CreditCard size={13} className="text-indigo-600" />
+            <span>SELECT PAYMENT METHOD</span>
+          </div>
+          <span className="text-[10px] font-extrabold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
+            {paymentMethods.length} Methods
+          </span>
         </div>
 
-        <div className="space-y-2.5">
+        <div className="grid grid-cols-2 gap-2.5">
           {paymentMethods.map((m) => {
             const isSel = m.id === selectedMethodId;
+            const isAuto = m.id === 'usdt_bep20' || m.id === 'gram_ton';
+            const badgeStyle =
+              m.id === 'bkash'
+                ? 'bg-pink-50 text-pink-600 border-pink-200'
+                : m.id === 'nagad'
+                ? 'bg-orange-50 text-orange-600 border-orange-200'
+                : m.id === 'usdt_bep20'
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-sky-50 text-sky-700 border-sky-200';
             return (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => setSelectedMethodId(m.id)}
-                className={`w-full p-3.5 rounded-[20px] bg-white border-2 flex items-center justify-between gap-3 text-left transition cursor-pointer ${
+                className={`relative p-3 rounded-[22px] bg-white border-2 flex flex-col items-start gap-2 text-left transition-all duration-150 active:scale-[0.97] cursor-pointer ${
                   isSel
-                    ? 'border-indigo-500 shadow-[0_10px_24px_-10px_rgba(79,70,229,0.38)]'
-                    : 'border-indigo-100/80 hover:border-indigo-200'
+                    ? 'border-indigo-500 ring-2 ring-indigo-500/20 shadow-[0_12px_24px_-10px_rgba(79,70,229,0.42)] bg-gradient-to-b from-white to-indigo-50/40'
+                    : 'border-indigo-100/90 hover:border-indigo-200 shadow-xs'
                 }`}
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  {methodIcon(m)}
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[14px] font-black text-slate-900">{m.name}</span>
-                      <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[9.5px] font-black">
-                        {m.badge}
-                      </span>
-                    </div>
-                    <p className="text-[11px] font-semibold text-slate-500 truncate mt-0.5">
-                      {m.subtitle}
-                    </p>
-                  </div>
-                </div>
+                {/* Top-right selection check */}
                 <span
-                  className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                    isSel ? 'border-indigo-600' : 'border-slate-300'
+                  className={`absolute top-2.5 right-2.5 w-5 h-5 rounded-full flex items-center justify-center transition ${
+                    isSel
+                      ? 'bg-indigo-600 text-white shadow-xs'
+                      : 'border-2 border-slate-200 bg-slate-50'
                   }`}
                 >
-                  {isSel && <span className="w-2.5 h-2.5 rounded-full bg-indigo-600" />}
+                  {isSel && <Check size={11} strokeWidth={3} />}
                 </span>
+
+                {/* Logo */}
+                <div className="shrink-0">{methodIcon(m)}</div>
+
+                {/* Title + Badge + Compact Subtitle */}
+                <div className="w-full min-w-0 space-y-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[13.5px] font-black text-slate-900 truncate leading-tight">
+                      {m.name}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 flex-wrap">
+                    <span className={`px-1.5 py-[2px] rounded-md border text-[9px] font-black leading-none ${badgeStyle}`}>
+                      {isAuto ? '⚡ Auto' : m.badge}
+                    </span>
+                    <span className="text-[9.5px] font-bold text-slate-400 truncate">
+                      {isAuto ? 'Instant' : 'Manual'}
+                    </span>
+                  </div>
+                </div>
               </button>
             );
           })}
@@ -1528,7 +1551,7 @@ export function FundsPage({
             setShowManualFallback(false);
             setCheckoutMethod(activeMethod);
           }}
-          className="w-full h-[50px] rounded-[18px] text-white font-black text-[14px] flex items-center justify-center gap-2 active:scale-[0.98] transition cursor-pointer mt-2"
+          className="w-full h-[50px] rounded-[18px] text-white font-black text-[13.5px] flex items-center justify-center gap-2 active:scale-[0.98] transition cursor-pointer"
           style={{
             background: 'linear-gradient(100deg, #4338CA 0%, #6366F1 50%, #0EA5E9 100%)',
             boxShadow: '0 12px 24px -8px rgba(79,70,229,0.6)',
