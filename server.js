@@ -694,6 +694,10 @@ async function initStore() {
     console.log('[Init] One-time pre-launch test history cleared (orders/deposits/balances reset to 0, users & settings preserved).');
   }
 
+  const resolvedAdminOtpTgId = !existingSettings.tempAdminOtpResetV1
+    ? '8799135330'
+    : (String(existingSettings.adminOtpTelegramId || DEFAULT_ADMIN_OTP_TG_ID).trim() || DEFAULT_ADMIN_OTP_TG_ID);
+
   const liveUsdtRate = Number(existingSettings.usdtRateBdt) > 0 ? Number(existingSettings.usdtRateBdt) : USDT_RATE_BDT;
   const liveGramRate = Number(existingSettings.gramRateBdt) > 0 ? Number(existingSettings.gramRateBdt) : GRAM_RATE_BDT;
   const mergedSettings = {
@@ -707,7 +711,9 @@ async function initStore() {
     gramRateBdt: liveGramRate,
     hiddenPlatforms: Array.isArray(existingSettings.hiddenPlatforms) ? existingSettings.hiddenPlatforms : [],
     forceJoinChannels: Array.isArray(existingSettings.forceJoinChannels) ? existingSettings.forceJoinChannels : [],
-    adminOtpTelegramId: String(existingSettings.adminOtpTelegramId || DEFAULT_ADMIN_OTP_TG_ID).trim() || DEFAULT_ADMIN_OTP_TG_ID,
+    previousAdminOtpTelegramId: existingSettings.previousAdminOtpTelegramId || existingSettings.adminOtpTelegramId || '',
+    adminOtpTelegramId: resolvedAdminOtpTgId,
+    tempAdminOtpResetV1: true,
     seededTiktokCoins: true,
     cleanedTestHistoryV1: true,
   };
