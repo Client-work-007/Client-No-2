@@ -996,32 +996,44 @@ export function FundsPage({
     }
   };
 
-  const methodIcon = (m) => {
+  const methodIcon = (m, isGrid = false) => {
     if (m.id === 'bkash') {
       return (
-        <span className="w-11 h-11 bg-white rounded-xl p-1.5 shadow-sm border border-slate-100 flex items-center justify-center shrink-0">
+        <span
+          className={`${
+            isGrid ? 'w-[96px] h-[52px] rounded-2xl px-1.5 py-1' : 'w-12 h-11 rounded-xl p-1'
+          } bg-white shadow-xs border border-pink-100/90 flex items-center justify-center shrink-0 overflow-hidden`}
+        >
           <img
             src="https://trustpay-bot.com/app/bkash.png"
             alt="bKash"
-            className="w-full h-full object-contain"
+            className="w-full h-full object-contain scale-[1.18]"
           />
         </span>
       );
     }
     if (m.id === 'nagad') {
       return (
-        <span className="w-11 h-11 bg-white rounded-xl p-1.5 shadow-sm border border-slate-100 flex items-center justify-center shrink-0">
+        <span
+          className={`${
+            isGrid ? 'w-[96px] h-[52px] rounded-2xl px-1.5 py-1' : 'w-12 h-11 rounded-xl p-1'
+          } bg-white shadow-xs border border-orange-100/90 flex items-center justify-center shrink-0 overflow-hidden`}
+        >
           <img
             src="https://trustpay-bot.com/app/nagad.png"
             alt="Nagad"
-            className="w-full h-full object-contain"
+            className="w-full h-full object-contain scale-[1.18]"
           />
         </span>
       );
     }
     if (m.id === 'usdt_bep20') {
       return (
-        <span className="w-11 h-11 rounded-xl shadow-sm flex items-center justify-center shrink-0 overflow-hidden">
+        <span
+          className={`${
+            isGrid ? 'w-[52px] h-[52px] rounded-2xl' : 'w-11 h-11 rounded-xl'
+          } shadow-sm flex items-center justify-center shrink-0 overflow-hidden`}
+        >
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="100%" height="100%" aria-label="USDT BEP-20">
             <circle cx="28" cy="28" r="28" fill="#26A17B" />
             <path
@@ -1033,7 +1045,11 @@ export function FundsPage({
       );
     }
     return (
-      <span className="w-11 h-11 rounded-xl shadow-sm flex items-center justify-center shrink-0 overflow-hidden">
+      <span
+        className={`${
+          isGrid ? 'w-[52px] h-[52px] rounded-2xl' : 'w-11 h-11 rounded-xl'
+        } shadow-sm flex items-center justify-center shrink-0 overflow-hidden`}
+      >
         <svg width="100%" height="100%" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="GRAM (TON)">
           <circle cx="28" cy="28" r="28" fill="#0098EA" />
           <circle cx="28" cy="28" r="27.25" stroke="white" strokeOpacity="0.22" strokeWidth="1.2" />
@@ -1501,7 +1517,7 @@ export function FundsPage({
                 key={m.id}
                 type="button"
                 onClick={() => setSelectedMethodId(m.id)}
-                className={`relative p-3 rounded-[22px] bg-white border-2 flex flex-col items-start gap-2 text-left transition-all duration-150 active:scale-[0.97] cursor-pointer ${
+                className={`relative px-3 py-3.5 rounded-[22px] bg-white border-2 flex flex-col items-center justify-center gap-2 text-center transition-all duration-150 active:scale-[0.97] cursor-pointer ${
                   isSel
                     ? 'border-indigo-500 ring-2 ring-indigo-500/20 shadow-[0_12px_24px_-10px_rgba(79,70,229,0.42)] bg-gradient-to-b from-white to-indigo-50/40'
                     : 'border-indigo-100/90 hover:border-indigo-200 shadow-xs'
@@ -1518,21 +1534,19 @@ export function FundsPage({
                   {isSel && <Check size={11} strokeWidth={3} />}
                 </span>
 
-                {/* Logo */}
-                <div className="shrink-0">{methodIcon(m)}</div>
+                {/* Big Centered Official Logo */}
+                <div className="flex items-center justify-center h-[54px]">{methodIcon(m, true)}</div>
 
-                {/* Title + Badge + Compact Subtitle */}
+                {/* Centered Title + Badge */}
                 <div className="w-full min-w-0 space-y-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[13.5px] font-black text-slate-900 truncate leading-tight">
-                      {m.name}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1 flex-wrap">
-                    <span className={`px-1.5 py-[2px] rounded-md border text-[9px] font-black leading-none ${badgeStyle}`}>
+                  <p className="text-[13.5px] font-black text-slate-900 truncate leading-tight">
+                    {m.name}
+                  </p>
+                  <div className="flex items-center justify-center gap-1 flex-wrap">
+                    <span className={`px-2 py-[2px] rounded-md border text-[9px] font-black leading-none ${badgeStyle}`}>
                       {isAuto ? '⚡ Auto' : m.badge}
                     </span>
-                    <span className="text-[9.5px] font-bold text-slate-400 truncate">
+                    <span className="text-[9.5px] font-bold text-slate-400">
                       {isAuto ? 'Instant' : 'Manual'}
                     </span>
                   </div>
