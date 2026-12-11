@@ -166,12 +166,16 @@ async function callSmmProvider(params = {}, overrideCfg = null) {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       timeout: 25000,
     });
-    if (resp.data && resp.data.error) {
-      return { ok: false, error: String(resp.data.error), data: resp.data };
+    if (resp.data && (resp.data.error || resp.data.status === 'error' || resp.data.status === 'fail')) {
+      return {
+        ok: false,
+        error: String(resp.data.error || resp.data.message || 'Provider API returned an error'),
+        data: resp.data,
+      };
     }
     return { ok: true, data: resp.data };
   } catch (err) {
-    const msg = err?.response?.data?.error || err?.message || 'Provider API connection failed';
+    const msg = err?.response?.data?.error || err?.response?.data?.message || err?.message || 'Provider API connection failed';
     return { ok: false, error: String(msg) };
   }
 }
@@ -187,11 +191,15 @@ async function syncSmmProviderCatalog(overrideCfg = null) {
     callSmmProvider({ action: 'services' }, cfg),
   ]);
 
-  if (!srvRes.ok || !Array.isArray(srvRes.data)) {
+  const rawServicesList = Array.isArray(srvRes.data)
+    ? srvRes.data
+    : (Array.isArray(srvRes.data?.services) ? srvRes.data.services : (Array.isArray(srvRes.data?.data) ? srvRes.data.data : null));
+
+  if (!srvRes.ok || !rawServicesList) {
     return { ok: false, error: srvRes.error || 'Provider থেকে সার্ভিস লোড করা যায়নি।' };
   }
 
-  const detectedCurrency = String(balRes.ok && balRes.data?.currency ? balRes.data.currency : cfg.currency || 'BDT').toUpperCase();
+  const detectedCurrency = String(balRes.ok && balRes.data?.currency ? balRes.data.currency : cfg.currency || 'USD').toUpperCase();
   const liveBalance = balRes.ok && balRes.data?.balance !== undefined ? String(balRes.data.balance) : cfg.lastBalance;
   const currencyMultiplier = detectedCurrency === 'BDT' ? 1 : Number(cfg.usdToBdt || 125);
   const profitMult = 1 + Math.max(0, Number(cfg.profitPercent || 0)) / 100;
@@ -199,8 +207,8 @@ async function syncSmmProviderCatalog(overrideCfg = null) {
   const catMap = new Map();
   let totalServices = 0;
 
-  for (const item of srvRes.data) {
-    const sid = Number(item?.service);
+  for (const item of rawServicesList) {
+    const sid = Number(item?.service ?? item?.id);
     const sname = String(item?.name || '').trim();
     const cname = String(item?.category || 'General Services').trim();
     const rawRate = parseFloat(item?.rate);
@@ -222,7 +230,8 @@ async function syncSmmProviderCatalog(overrideCfg = null) {
     }
 
     const finalRateBdt = Math.max(0.01, Number((rawRate * currencyMultiplier * profitMult).toFixed(2)));
-    const isInstant = /instant|fast/i.test(sname);
+    const rawTime = String(item?.time || item?.average_time || '').trim();
+    const isInstant = /instant|fast/i.test(rawTime || sname);
     catMap.get(catKey).services.push({
       id: sid,
       providerServiceId: sid,
@@ -230,7 +239,7 @@ async function syncSmmProviderCatalog(overrideCfg = null) {
       rateBdt: finalRateBdt,
       min: Math.max(1, parseInt(item?.min, 10) || 10),
       max: Math.max(10, parseInt(item?.max, 10) || 100000),
-      avgTime: isInstant ? 'Instant ⚡' : 'Auto API',
+      avgTime: rawTime || (isInstant ? 'Instant ⚡' : 'Auto API'),
       isInstant,
       refill: Boolean(item?.refill),
       cancel: Boolean(item?.cancel),
@@ -283,10 +292,29 @@ async function syncActiveProviderOrders() {
   );
   let updated = 0;
 
-  for (const ord of activeOrders.slice(0, 40)) {
-    const res = await callSmmProvider({ action: 'status', order: ord.providerOrderId }, cfg);
-    if (!res.ok || !res.data || !res.data.status) continue;
-    const pStatus = String(res.data.status).trim();
+  const batchOrders = activeOrders.slice(0, 40);
+  if (batchOrders.length === 0) return { checked: 0, updated: 0 };
+
+  // Support both batch `orders=id1,id2` (Fairst Smm BD) and single `order=id` fallback
+  let statusMap = {};
+  if (batchOrders.length > 1) {
+    const batchRes = await callSmmProvider(
+      { action: 'status', orders: batchOrders.map((o) => o.providerOrderId).join(',') },
+      cfg
+    );
+    if (batchRes.ok && batchRes.data && typeof batchRes.data === 'object' && !batchRes.data.status) {
+      statusMap = batchRes.data;
+    }
+  }
+
+  for (const ord of batchOrders) {
+    let stData = statusMap[String(ord.providerOrderId)];
+    if (!stData || !stData.status) {
+      const res = await callSmmProvider({ action: 'status', order: ord.providerOrderId }, cfg);
+      if (!res.ok || !res.data || !res.data.status) continue;
+      stData = res.data;
+    }
+    const pStatus = String(stData.status).trim();
     const low = pStatus.toLowerCase();
     let mappedStatus = ord.status;
     if (low === 'completed') mappedStatus = 'Completed';
@@ -298,8 +326,8 @@ async function syncActiveProviderOrders() {
     if (!changed) continue;
 
     ord.providerStatus = pStatus;
-    if (res.data.start_count !== undefined) ord.startCount = String(res.data.start_count);
-    if (res.data.remains !== undefined) ord.remains = String(res.data.remains);
+    if (stData.start_count !== undefined) ord.startCount = String(stData.start_count);
+    if (stData.remains !== undefined) ord.remains = String(stData.remains);
     ord.updatedAt = formatBdTime();
 
     if (mappedStatus === 'Cancelled' && !ord.refunded) {
@@ -309,8 +337,8 @@ async function syncActiveProviderOrders() {
         await dbSet('users', user.userId, user);
       }
       ord.refunded = true;
-    } else if (low === 'partial' && !ord.refunded && Number(res.data.remains) > 0 && Number(ord.quantity) > 0) {
-      const ratio = Math.min(1, Number(res.data.remains) / Number(ord.quantity));
+    } else if (low === 'partial' && !ord.refunded && Number(stData.remains) > 0 && Number(ord.quantity) > 0) {
+      const ratio = Math.min(1, Number(stData.remains) / Number(ord.quantity));
       const refundAmt = roundBdt(Number(ord.chargeBdt || 0) * ratio);
       const user = memStore.users.get(String(ord.userId));
       if (user && refundAmt > 0) {
