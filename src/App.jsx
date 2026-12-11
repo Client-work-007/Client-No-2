@@ -131,6 +131,7 @@ export default function App() {
   const [forceJoinErr, setForceJoinErr] = useState('');
   const [forceJoinChannels, setForceJoinChannels] = useState([]);
   const [adminOtpTelegramId, setAdminOtpTelegramId] = useState('8799135330');
+  const [smmProvider, setSmmProvider] = useState(null);
   const [otpStep, setOtpStep] = useState(null); // null | { challengeId, maskedTgId }
   const [otpCode, setOtpCode] = useState('');
   const [cryptoRates, setCryptoRates] = useState({ usdtRateBdt: 125, gramRateBdt: 2.5, trustpayEnabled: false });
@@ -254,6 +255,7 @@ export default function App() {
         setDepositChannelId(data.depositChannelId || '');
         if (Array.isArray(data.forceJoinChannels)) setForceJoinChannels(data.forceJoinChannels);
         if (data.adminOtpTelegramId) setAdminOtpTelegramId(String(data.adminOtpTelegramId));
+        if (data.smmProvider) setSmmProvider(data.smmProvider);
         if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
         if (data.botStats) setBotStats(data.botStats);
         if (data.referralData) setReferralData(data.referralData);
@@ -725,6 +727,34 @@ export default function App() {
     if (res?.adminOtpTelegramId) setAdminOtpTelegramId(String(res.adminOtpTelegramId));
   };
 
+  const handleSaveProviderConfig = async (payload) => {
+    const res = await apiJson('/api/admin/provider/config', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    });
+    if (res?.provider) setSmmProvider(res.provider);
+    return res;
+  };
+
+  const handleSyncProviderServices = async () => {
+    const res = await apiJson('/api/admin/provider/sync-services', {
+      method: 'POST',
+      headers: adminHeaders(),
+    });
+    if (res?.provider) setSmmProvider(res.provider);
+    return res;
+  };
+
+  const handleSyncProviderOrders = async () => {
+    const res = await apiJson('/api/admin/provider/sync-orders', {
+      method: 'POST',
+      headers: adminHeaders(),
+    });
+    await loadAdminOverview();
+    return res;
+  };
+
   const handleAdminLoginSubmit = async (e) => {
     e.preventDefault();
     setLoginErr('');
@@ -948,6 +978,10 @@ export default function App() {
         onSaveForceJoinChannels={handleSaveForceJoinChannels}
         adminOtpTelegramId={adminOtpTelegramId}
         onSaveAdminOtpTgId={handleSaveAdminOtpTgId}
+        smmProvider={smmProvider}
+        onSaveProviderConfig={handleSaveProviderConfig}
+        onSyncProviderServices={handleSyncProviderServices}
+        onSyncProviderOrders={handleSyncProviderOrders}
         totalUsers={totalUsers}
         supabaseReady={supabaseReady}
         supabaseError={supabaseError}

@@ -62,6 +62,10 @@ export default function AdminPanel({
   onSaveForceJoinChannels,
   adminOtpTelegramId = '8799135330',
   onSaveAdminOtpTgId,
+  smmProvider = null,
+  onSaveProviderConfig,
+  onSyncProviderServices,
+  onSyncProviderOrders,
   totalUsers = 0,
   supabaseReady = true,
   supabaseError = '',
@@ -176,6 +180,27 @@ export default function AdminPanel({
   const [savingFjc, setSavingFjc] = useState(false);
   const [otpTgDraft, setOtpTgDraft] = useState(String(adminOtpTelegramId || '8799135330'));
   const [savingOtpTg, setSavingOtpTg] = useState(false);
+
+  // SMM Provider API v2 (DisneySMM) Draft State
+  const [provUrlDraft, setProvUrlDraft] = useState(smmProvider?.apiUrl || 'https://disneysmm.com/api/v2');
+  const [provKeyDraft, setProvKeyDraft] = useState('');
+  const [provEnabled, setProvEnabled] = useState(Boolean(smmProvider?.enabled));
+  const [provAutoForward, setProvAutoForward] = useState(smmProvider?.autoForwardOrders !== false);
+  const [provHideManual, setProvHideManual] = useState(Boolean(smmProvider?.hideManualServices));
+  const [provProfitDraft, setProvProfitDraft] = useState(String(smmProvider?.profitPercent ?? 20));
+  const [provUsdDraft, setProvUsdDraft] = useState(String(smmProvider?.usdToBdt ?? 125));
+  const [provBusy, setProvBusy] = useState(false);
+
+  React.useEffect(() => {
+    if (smmProvider) {
+      if (smmProvider.apiUrl) setProvUrlDraft(smmProvider.apiUrl);
+      setProvEnabled(Boolean(smmProvider.enabled));
+      setProvAutoForward(smmProvider.autoForwardOrders !== false);
+      setProvHideManual(Boolean(smmProvider.hideManualServices));
+      if (smmProvider.profitPercent !== undefined) setProvProfitDraft(String(smmProvider.profitPercent));
+      if (smmProvider.usdToBdt !== undefined) setProvUsdDraft(String(smmProvider.usdToBdt));
+    }
+  }, [smmProvider]);
 
   React.useEffect(() => {
     setFjcDraft(Array.isArray(forceJoinChannels) ? forceJoinChannels : []);
@@ -1397,9 +1422,205 @@ export default function AdminPanel({
             </div>
           )}
 
-          {/* 5. FORCE-JOIN CHANNELS, ADMIN 2FA OTP & PRIVATE CHANNELS */}
+          {/* 5. SMM API PROVIDER, FORCE-JOIN CHANNELS, ADMIN 2FA OTP & PRIVATE CHANNELS */}
           {adminTab === 'channel' && (
             <div className="space-y-3.5">
+              {/* SMM API v2 PROVIDER (DISNEYSMM AUTO-SYNC & AUTO-ORDER) */}
+              <div className="rounded-[22px] bg-white border border-cyan-200/90 p-4 shadow-xs space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-[14.5px] font-black text-slate-900">
+                      🔌 SMM API Provider (Auto Order)
+                    </h3>
+                    <p className="text-[10.5px] font-semibold text-slate-500">
+                      API থেকে সব সার্ভিস অটো দেখাবে ও অর্ডার ডাইরেক্ট API-তে চলে যাবে
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[9.5px] font-black border shrink-0 ${
+                      smmProvider?.enabled
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-slate-100 text-slate-500 border-slate-200'
+                    }`}
+                  >
+                    {smmProvider?.enabled ? 'LIVE AUTO' : 'OFF'}
+                  </span>
+                </div>
+
+                {/* Live Provider Stats */}
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-xl bg-slate-50 border border-indigo-100 p-2.5 text-center">
+                    <p className="text-[9.5px] font-extrabold text-slate-400 uppercase">API Balance</p>
+                    <p className="text-[13px] font-black text-emerald-600 tabular-nums mt-0.5">
+                      {smmProvider?.lastBalance !== null && smmProvider?.lastBalance !== undefined
+                        ? `${smmProvider.currency === 'BDT' ? '৳' : '$'}${Number(smmProvider.lastBalance).toFixed(2)}`
+                        : '—'}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 border border-indigo-100 p-2.5 text-center">
+                    <p className="text-[9.5px] font-extrabold text-slate-400 uppercase">Categories</p>
+                    <p className="text-[13px] font-black text-indigo-700 tabular-nums mt-0.5">
+                      {smmProvider?.syncedCategoriesCount || 0}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 border border-indigo-100 p-2.5 text-center">
+                    <p className="text-[9.5px] font-extrabold text-slate-400 uppercase">Services</p>
+                    <p className="text-[13px] font-black text-cyan-700 tabular-nums mt-0.5">
+                      {smmProvider?.syncedCount || 0}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div>
+                    <label className="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">
+                      API v2 Endpoint URL
+                    </label>
+                    <input
+                      type="text"
+                      value={provUrlDraft}
+                      onChange={(e) => setProvUrlDraft(e.target.value)}
+                      placeholder="https://disneysmm.com/api/v2"
+                      className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[12px] font-mono font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">
+                      Private API Token {smmProvider?.hasApiKey ? `(Saved: ${smmProvider.maskedApiKey})` : ''}
+                    </label>
+                    <input
+                      type="password"
+                      value={provKeyDraft}
+                      onChange={(e) => setProvKeyDraft(e.target.value)}
+                      placeholder={smmProvider?.hasApiKey ? 'নতুন Key দিতে চাইলে এখানে বসান (খালি রাখলে আগেরটাই থাকবে)' : 'dsmm_tok_... এখানে পেস্ট করুন'}
+                      className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[12px] font-mono font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">
+                        আপনার লাভ / Profit (%)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="500"
+                        step="1"
+                        value={provProfitDraft}
+                        onChange={(e) => setProvProfitDraft(e.target.value)}
+                        className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-emerald-200 text-[13px] font-black text-slate-900 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">
+                        USD → BDT (USD হলে)
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        step="0.5"
+                        value={provUsdDraft}
+                        onChange={(e) => setProvUsdDraft(e.target.value)}
+                        className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-[13px] font-black text-slate-900 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Toggles */}
+                  <div className="space-y-1.5 pt-1">
+                    <label className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                      <span className="text-[11.5px] font-extrabold text-slate-800">Enable Live API Services</span>
+                      <input
+                        type="checkbox"
+                        checked={provEnabled}
+                        onChange={(e) => setProvEnabled(e.target.checked)}
+                        className="w-4 h-4 accent-indigo-600"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                      <span className="text-[11.5px] font-extrabold text-slate-800">Auto-Forward Orders to API</span>
+                      <input
+                        type="checkbox"
+                        checked={provAutoForward}
+                        onChange={(e) => setProvAutoForward(e.target.checked)}
+                        className="w-4 h-4 accent-emerald-600"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                      <span className="text-[11.5px] font-extrabold text-slate-800">শুধু API সার্ভিস দেখাবে (Manual হাইড)</span>
+                      <input
+                        type="checkbox"
+                        checked={provHideManual}
+                        onChange={(e) => setProvHideManual(e.target.checked)}
+                        className="w-4 h-4 accent-cyan-600"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={provBusy}
+                    onClick={async () => {
+                      setProvBusy(true);
+                      try {
+                        const out = await onSaveProviderConfig?.({
+                          apiUrl: provUrlDraft.trim(),
+                          apiKey: provKeyDraft.trim(),
+                          enabled: provEnabled,
+                          autoForwardOrders: provAutoForward,
+                          hideManualServices: provHideManual,
+                          profitPercent: parseFloat(provProfitDraft) || 0,
+                          usdToBdt: parseFloat(provUsdDraft) || 125,
+                          syncNow: true,
+                        });
+                        setProvKeyDraft('');
+                        showAdminToast(
+                          'success',
+                          `✅ সেভ ও সিঙ্ক সফল! ${out?.servicesCount || 0}টি সার্ভিস লোড হয়েছে।`
+                        );
+                      } catch (err) {
+                        showAdminToast('error', `❌ ${err?.message || 'API সেভ ব্যর্থ হয়েছে!'}`);
+                      } finally {
+                        setProvBusy(false);
+                      }
+                    }}
+                    className="h-10 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-[11.5px] font-black flex items-center justify-center gap-1 cursor-pointer disabled:opacity-60"
+                  >
+                    <Save size={13} />
+                    <span>{provBusy ? 'Syncing...' : 'Save & Sync Services'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={provBusy}
+                    onClick={async () => {
+                      setProvBusy(true);
+                      try {
+                        const out = await onSyncProviderOrders?.();
+                        showAdminToast(
+                          'success',
+                          `🔄 ${out?.checked || 0}টি অর্ডার চেক করা হয়েছে (${out?.updated || 0}টি আপডেট)।`
+                        );
+                      } catch (err) {
+                        showAdminToast('error', `❌ ${err?.message || 'অর্ডার সিঙ্ক ব্যর্থ!'}`);
+                      } finally {
+                        setProvBusy(false);
+                      }
+                    }}
+                    className="h-10 rounded-xl bg-emerald-600 text-white text-[11.5px] font-black flex items-center justify-center gap-1 cursor-pointer disabled:opacity-60"
+                  >
+                    <span>🔄 Sync Orders</span>
+                  </button>
+                </div>
+
+                {smmProvider?.lastSyncAt && (
+                  <p className="text-[10px] font-bold text-slate-400 text-center">
+                    Last Synced: {smmProvider.lastSyncAt} · Currency: {smmProvider.currency || 'BDT'}
+                  </p>
+                )}
+              </div>
+
               {/* FORCE-JOIN CHANNELS MANAGER */}
               <div className="rounded-[22px] bg-white border border-indigo-200/80 p-4 shadow-xs space-y-3">
                 <div className="flex items-center justify-between gap-2">

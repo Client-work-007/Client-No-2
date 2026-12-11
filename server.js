@@ -54,6 +54,256 @@ function maskTelegramId(tgId) {
   return `${s.slice(0, 3)}***${s.slice(-3)}`;
 }
 
+function maskSecretKey(k) {
+  const s = String(k || '').trim();
+  if (!s) return '';
+  if (s.length <= 10) return '****';
+  return `${s.slice(0, 8)}****${s.slice(-4)}`;
+}
+
+const DEFAULT_SMM_PROVIDER = {
+  name: 'DisneySMM',
+  apiUrl: String(process.env.SMM_PROVIDER_URL || 'https://disneysmm.com/api/v2').trim(),
+  apiKey: String(process.env.SMM_PROVIDER_API_KEY || '').trim(),
+  enabled: false,
+  currency: 'BDT',
+  usdToBdt: 125,
+  profitPercent: 20,
+  autoForwardOrders: true,
+  hideManualServices: false,
+  lastSyncAt: '',
+  syncedCount: 0,
+  syncedCategoriesCount: 0,
+  lastBalance: null,
+};
+
+let providerCategoriesCache = [];
+
+function detectPlatformFromText(catName = '', srvName = '') {
+  const txt = `${catName} ${srvName}`.toLowerCase();
+  if (txt.includes('facebook') || /\bfb\b/.test(txt)) return 'facebook';
+  if (txt.includes('instagram') || /\big\b/.test(txt) || txt.includes('insta')) return 'instagram';
+  if (txt.includes('youtube') || /\byt\b/.test(txt)) return 'youtube';
+  if (txt.includes('tiktok') || txt.includes('tik tok')) return 'tiktok';
+  if (txt.includes('telegram') || /\btg\b/.test(txt)) return 'telegram';
+  if (txt.includes('twitter') || /\bx\s*[-|(]/.test(txt) || txt.includes('tweet')) return 'twitter';
+  if (txt.includes('whatsapp')) return 'whatsapp';
+  if (txt.includes('website') || txt.includes('traffic') || txt.includes('seo') || txt.includes('google')) return 'seo';
+  return 'others';
+}
+
+function getSmmProviderConfig() {
+  const s = getSettings();
+  const saved = s.smmProvider || {};
+  return {
+    ...DEFAULT_SMM_PROVIDER,
+    ...saved,
+    apiUrl: String(saved.apiUrl || DEFAULT_SMM_PROVIDER.apiUrl).trim(),
+    apiKey: String(saved.apiKey || DEFAULT_SMM_PROVIDER.apiKey).trim(),
+  };
+}
+
+function getPublicProviderSummary() {
+  const cfg = getSmmProviderConfig();
+  return {
+    name: cfg.name,
+    apiUrl: cfg.apiUrl,
+    hasApiKey: Boolean(cfg.apiKey),
+    maskedApiKey: maskSecretKey(cfg.apiKey),
+    enabled: Boolean(cfg.enabled),
+    currency: cfg.currency || 'BDT',
+    usdToBdt: Number(cfg.usdToBdt || 125),
+    profitPercent: Number(cfg.profitPercent ?? 20),
+    autoForwardOrders: cfg.autoForwardOrders !== false,
+    hideManualServices: Boolean(cfg.hideManualServices),
+    lastSyncAt: cfg.lastSyncAt || '',
+    syncedCount: providerCategoriesCache.reduce((a, c) => a + (c.services?.length || 0), 0) || Number(cfg.syncedCount || 0),
+    syncedCategoriesCount: providerCategoriesCache.length || Number(cfg.syncedCategoriesCount || 0),
+    lastBalance: cfg.lastBalance,
+  };
+}
+
+async function callSmmProvider(params = {}, overrideCfg = null) {
+  const cfg = overrideCfg || getSmmProviderConfig();
+  if (!cfg.apiUrl || !cfg.apiKey) {
+    return { ok: false, error: 'SMM Provider API URL বা API Key সেট করা নেই।' };
+  }
+  try {
+    const body = new URLSearchParams({ key: cfg.apiKey, ...params }).toString();
+    const resp = await axios.post(cfg.apiUrl, body, {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      timeout: 25000,
+    });
+    if (resp.data && resp.data.error) {
+      return { ok: false, error: String(resp.data.error), data: resp.data };
+    }
+    return { ok: true, data: resp.data };
+  } catch (err) {
+    const msg = err?.response?.data?.error || err?.message || 'Provider API connection failed';
+    return { ok: false, error: String(msg) };
+  }
+}
+
+async function syncSmmProviderCatalog(overrideCfg = null) {
+  const cfg = overrideCfg || getSmmProviderConfig();
+  if (!cfg.apiUrl || !cfg.apiKey) {
+    return { ok: false, error: 'প্রথমে Provider API URL এবং API Key দিন।' };
+  }
+
+  const [balRes, srvRes] = await Promise.all([
+    callSmmProvider({ action: 'balance' }, cfg),
+    callSmmProvider({ action: 'services' }, cfg),
+  ]);
+
+  if (!srvRes.ok || !Array.isArray(srvRes.data)) {
+    return { ok: false, error: srvRes.error || 'Provider থেকে সার্ভিস লোড করা যায়নি।' };
+  }
+
+  const detectedCurrency = String(balRes.ok && balRes.data?.currency ? balRes.data.currency : cfg.currency || 'BDT').toUpperCase();
+  const liveBalance = balRes.ok && balRes.data?.balance !== undefined ? String(balRes.data.balance) : cfg.lastBalance;
+  const currencyMultiplier = detectedCurrency === 'BDT' ? 1 : Number(cfg.usdToBdt || 125);
+  const profitMult = 1 + Math.max(0, Number(cfg.profitPercent || 0)) / 100;
+
+  const catMap = new Map();
+  let totalServices = 0;
+
+  for (const item of srvRes.data) {
+    const sid = Number(item?.service);
+    const sname = String(item?.name || '').trim();
+    const cname = String(item?.category || 'General Services').trim();
+    const rawRate = parseFloat(item?.rate);
+    if (!Number.isFinite(sid) || !sname || !Number.isFinite(rawRate) || rawRate <= 0) continue;
+
+    const platform = detectPlatformFromText(cname, sname);
+    const catKey = `${platform}::${cname}`;
+    if (!catMap.has(catKey)) {
+      const slug = cname.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'cat';
+      catMap.set(catKey, {
+        id: `api-${platform}-${slug}-${catMap.size + 1}`,
+        platform,
+        name: cname,
+        isNew: /new|ᴺᴱᵂ/i.test(cname),
+        isPremium: /real|non[\s-]?drop|refill/i.test(cname),
+        isProvider: true,
+        services: [],
+      });
+    }
+
+    const finalRateBdt = Math.max(0.01, Number((rawRate * currencyMultiplier * profitMult).toFixed(2)));
+    const isInstant = /instant|fast/i.test(sname);
+    catMap.get(catKey).services.push({
+      id: sid,
+      providerServiceId: sid,
+      name: sname,
+      rateBdt: finalRateBdt,
+      min: Math.max(1, parseInt(item?.min, 10) || 10),
+      max: Math.max(10, parseInt(item?.max, 10) || 100000),
+      avgTime: isInstant ? 'Instant ⚡' : 'Auto API',
+      isInstant,
+      refill: Boolean(item?.refill),
+      cancel: Boolean(item?.cancel),
+    });
+    totalServices += 1;
+  }
+
+  providerCategoriesCache = Array.from(catMap.values());
+
+  const currentSettings = getSettings();
+  const nextProvider = {
+    ...cfg,
+    currency: detectedCurrency,
+    lastBalance: liveBalance,
+    lastSyncAt: formatBdTime(),
+    syncedCount: totalServices,
+    syncedCategoriesCount: providerCategoriesCache.length,
+  };
+  await dbSet('settings', 'main', {
+    ...currentSettings,
+    smmProvider: nextProvider,
+  });
+
+  return {
+    ok: true,
+    balance: liveBalance,
+    currency: detectedCurrency,
+    categoriesCount: providerCategoriesCache.length,
+    servicesCount: totalServices,
+    provider: getPublicProviderSummary(),
+  };
+}
+
+function getAllEffectiveCategories() {
+  const cfg = getSmmProviderConfig();
+  const manualCats = Array.from(memStore.categories.values());
+  if (cfg.enabled && providerCategoriesCache.length > 0) {
+    if (cfg.hideManualServices) return providerCategoriesCache;
+    return [...providerCategoriesCache, ...manualCats];
+  }
+  return manualCats;
+}
+
+async function syncActiveProviderOrders() {
+  const cfg = getSmmProviderConfig();
+  if (!cfg.enabled || !cfg.apiUrl || !cfg.apiKey) return { checked: 0, updated: 0 };
+
+  const activeOrders = Array.from(memStore.orders.values()).filter(
+    (o) => o.providerOrderId && (o.status === 'Pending' || o.status === 'Processing')
+  );
+  let updated = 0;
+
+  for (const ord of activeOrders.slice(0, 40)) {
+    const res = await callSmmProvider({ action: 'status', order: ord.providerOrderId }, cfg);
+    if (!res.ok || !res.data || !res.data.status) continue;
+    const pStatus = String(res.data.status).trim();
+    const low = pStatus.toLowerCase();
+    let mappedStatus = ord.status;
+    if (low === 'completed') mappedStatus = 'Completed';
+    else if (low === 'canceled' || low === 'cancelled' || low === 'refunded') mappedStatus = 'Cancelled';
+    else if (low === 'partial') mappedStatus = 'Completed';
+    else if (low === 'in progress' || low === 'processing') mappedStatus = 'Processing';
+
+    const changed = mappedStatus !== ord.status || ord.providerStatus !== pStatus;
+    if (!changed) continue;
+
+    ord.providerStatus = pStatus;
+    if (res.data.start_count !== undefined) ord.startCount = String(res.data.start_count);
+    if (res.data.remains !== undefined) ord.remains = String(res.data.remains);
+    ord.updatedAt = formatBdTime();
+
+    if (mappedStatus === 'Cancelled' && !ord.refunded) {
+      const user = memStore.users.get(String(ord.userId));
+      if (user) {
+        user.balanceBdt = roundBdt((user.balanceBdt || 0) + Number(ord.chargeBdt || 0));
+        await dbSet('users', user.userId, user);
+      }
+      ord.refunded = true;
+    } else if (low === 'partial' && !ord.refunded && Number(res.data.remains) > 0 && Number(ord.quantity) > 0) {
+      const ratio = Math.min(1, Number(res.data.remains) / Number(ord.quantity));
+      const refundAmt = roundBdt(Number(ord.chargeBdt || 0) * ratio);
+      const user = memStore.users.get(String(ord.userId));
+      if (user && refundAmt > 0) {
+        user.balanceBdt = roundBdt((user.balanceBdt || 0) + refundAmt);
+        await dbSet('users', user.userId, user);
+      }
+      ord.refunded = true;
+    }
+
+    ord.status = mappedStatus;
+    await dbSet('orders', ord.id, ord);
+    updated += 1;
+
+    if (bot && /^\d+$/.test(String(ord.userId)) && (mappedStatus === 'Completed' || mappedStatus === 'Cancelled')) {
+      const msg =
+        mappedStatus === 'Completed'
+          ? `✅ <b>আপনার অর্ডার সম্পন্ন হয়েছে!</b>\n🆔 Order ID: <code>${escapeHtml(ord.id)}</code>\n⚡ Service: ${escapeHtml(ord.serviceName)}`
+          : `❌ <b>অর্ডারটি ক্যান্সেল হয়েছে এবং টাকা রিফান্ড করা হয়েছে।</b>\n🆔 Order ID: <code>${escapeHtml(ord.id)}</code>\n💰 রিফান্ড: ৳${Number(ord.chargeBdt || 0).toFixed(2)}`;
+      bot.sendMessage(ord.userId, msg, { parse_mode: 'HTML' }).catch(() => {});
+    }
+  }
+
+  return { checked: activeOrders.length, updated };
+}
+
 function normalizeForceJoinChannel(raw, idx = 0) {
   const title = String(raw?.title || '').trim() || `Channel ${idx + 1}`;
   let url = String(raw?.url || '').trim();
@@ -1059,7 +1309,7 @@ app.get('/api/bootstrap', async (req, res) => {
       await bindReferralIfEligible(user, refParam);
     }
     const settings = getSettings();
-    const categories = Array.from(memStore.categories.values());
+    const categories = getAllEffectiveCategories();
     const customPlatforms = Array.from(memStore.customPlatforms.values()).sort((a, b) => (a.ts || 0) - (b.ts || 0));
     const premiumProducts = Array.from(memStore.premiumProducts.values()).sort(
       (a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999)
@@ -1154,7 +1404,8 @@ app.post('/api/orders', async (req, res) => {
   try {
     const { userId, userName, categoryId, serviceId, link, quantity } = req.body || {};
     const uid = String(userId || '8799135330').trim();
-    const cat = memStore.categories.get(String(categoryId));
+    const allCats = getAllEffectiveCategories();
+    const cat = allCats.find((c) => String(c.id) === String(categoryId));
     if (!cat) return res.status(400).json({ error: 'Category not found' });
     const srv = (cat.services || []).find((s) => Number(s.id) === Number(serviceId));
     if (!srv) return res.status(400).json({ error: 'Service not found' });
@@ -1163,7 +1414,8 @@ app.post('/api/orders', async (req, res) => {
     if (!Number.isFinite(qty) || qty < srv.min || qty > srv.max) {
       return res.status(400).json({ error: `Quantity must be between ${srv.min} and ${srv.max}` });
     }
-    if (!String(link || '').trim()) {
+    const cleanLink = String(link || '').trim();
+    if (!cleanLink) {
       return res.status(400).json({ error: 'Target link is required' });
     }
 
@@ -1176,9 +1428,51 @@ app.post('/api/orders', async (req, res) => {
       return res.status(400).json({ error: `পর্যাপ্ত ব্যালেন্স নেই! প্রয়োজন ৳${chargeBdt.toFixed(2)}, আপনার ব্যালেন্স ৳${user.balanceBdt.toFixed(2)}` });
     }
 
+    // Deduct user balance first
     user.balanceBdt = roundBdt(user.balanceBdt - chargeBdt);
     user.totalSpentBdt = roundBdt((user.totalSpentBdt || 0) + chargeBdt);
     await dbSet('users', uid, user);
+
+    // Auto-forward to SMM Provider API (e.g. DisneySMM) if linked service & enabled
+    const providerCfg = getSmmProviderConfig();
+    let providerOrderId = '';
+    let providerStatus = '';
+    if (srv.providerServiceId && providerCfg.enabled && providerCfg.apiKey && providerCfg.autoForwardOrders) {
+      const apiOut = await callSmmProvider(
+        {
+          action: 'add',
+          service: String(srv.providerServiceId),
+          link: cleanLink,
+          quantity: String(qty),
+        },
+        providerCfg
+      );
+      if (!apiOut.ok || !apiOut.data?.order) {
+        // Auto-refund user immediately on provider failure
+        user.balanceBdt = roundBdt((user.balanceBdt || 0) + chargeBdt);
+        user.totalSpentBdt = Math.max(0, roundBdt((user.totalSpentBdt || 0) - chargeBdt));
+        await dbSet('users', uid, user);
+
+        const rawErr = String(apiOut.error || 'Provider order failed');
+        if (/fund|balance|credit/i.test(rawErr) && bot) {
+          const adminTg = String(getSettings().adminOtpTelegramId || DEFAULT_ADMIN_OTP_TG_ID).trim();
+          if (/^\d+$/.test(adminTg)) {
+            bot.sendMessage(
+              adminTg,
+              `⚠️ <b>${escapeHtml(providerCfg.name)} API ব্যালেন্স শেষ!</b>\nইউজার <b>${escapeHtml(user.name)}</b> অর্ডার করতে গিয়েছিল (৳${chargeBdt.toFixed(2)}), কিন্তু প্রোভাইডার ব্যালেন্স না থাকায় অর্ডারটি ব্যর্থ হয়েছে। দ্রুত API ব্যালেন্স রিচার্জ করুন।`,
+              { parse_mode: 'HTML' }
+            ).catch(() => {});
+          }
+        }
+        return res.status(400).json({
+          error: /fund|balance|credit/i.test(rawErr)
+            ? 'সার্ভিসটি সাময়িকভাবে ব্যস্ত আছে। কিছুক্ষণ পর আবার চেষ্টা করুন (আপনার ব্যালেন্স কাটা হয়নি)।'
+            : `অর্ডার সাবমিট ব্যর্থ: ${rawErr} (আপনার ব্যালেন্স কাটা হয়নি)`,
+        });
+      }
+      providerOrderId = String(apiOut.data.order);
+      providerStatus = 'Pending';
+    }
 
     const order = {
       id: `RNK-${Math.floor(10000 + Math.random() * 89999)}`,
@@ -1188,10 +1482,13 @@ app.post('/api/orders', async (req, res) => {
       categoryName: cat.name,
       serviceId: srv.id,
       serviceName: srv.name,
-      link: String(link).trim(),
+      link: cleanLink,
       quantity: qty,
       chargeBdt,
-      status: 'Pending',
+      status: providerOrderId ? 'Processing' : 'Pending',
+      providerOrderId: providerOrderId || undefined,
+      providerName: providerOrderId ? providerCfg.name : undefined,
+      providerStatus: providerStatus || undefined,
       refunded: false,
       createdAt: formatBdTime(),
       ts: Date.now(),
@@ -1804,6 +2101,7 @@ app.get('/api/admin/overview', (req, res) => {
     depositChannelId: settings.depositChannelId,
     forceJoinChannels: settings.forceJoinChannels || [],
     adminOtpTelegramId: settings.adminOtpTelegramId || DEFAULT_ADMIN_OTP_TG_ID,
+    smmProvider: getPublicProviderSummary(),
     cryptoRates: {
       ...getLiveRates(),
       trustpayEnabled: Boolean(TRUSTPAY_API_KEY),
@@ -2538,6 +2836,73 @@ app.post('/api/admin/broadcast', async (req, res) => {
   });
 });
 
+// ==================== ADMIN SMM PROVIDER API v2 CONTROL ====================
+app.post('/api/admin/provider/config', async (req, res) => {
+  const current = getSettings();
+  const prev = getSmmProviderConfig();
+  const incomingKey = String(req.body?.apiKey || '').trim();
+  const nextProvider = {
+    ...prev,
+    name: String(req.body?.name || prev.name || 'DisneySMM').trim(),
+    apiUrl: String(req.body?.apiUrl || prev.apiUrl || 'https://disneysmm.com/api/v2').trim(),
+    apiKey: incomingKey && !incomingKey.includes('****') ? incomingKey : prev.apiKey,
+    enabled: req.body?.enabled !== undefined ? Boolean(req.body.enabled) : prev.enabled,
+    usdToBdt: Math.max(1, Number(req.body?.usdToBdt || prev.usdToBdt || 125)),
+    profitPercent: Math.max(0, Math.min(500, Number(req.body?.profitPercent ?? prev.profitPercent ?? 20))),
+    autoForwardOrders: req.body?.autoForwardOrders !== undefined ? Boolean(req.body.autoForwardOrders) : prev.autoForwardOrders,
+    hideManualServices: req.body?.hideManualServices !== undefined ? Boolean(req.body.hideManualServices) : prev.hideManualServices,
+  };
+
+  // Test live balance if key is present
+  if (nextProvider.apiUrl && nextProvider.apiKey) {
+    const bal = await callSmmProvider({ action: 'balance' }, nextProvider);
+    if (bal.ok && bal.data?.balance !== undefined) {
+      nextProvider.lastBalance = String(bal.data.balance);
+      if (bal.data.currency) nextProvider.currency = String(bal.data.currency).toUpperCase();
+    }
+  }
+
+  await dbSet('settings', 'main', {
+    ...current,
+    smmProvider: nextProvider,
+  });
+
+  // If enabled & key exists, optionally trigger immediate sync if requested
+  if (req.body?.syncNow && nextProvider.apiUrl && nextProvider.apiKey) {
+    const syncRes = await syncSmmProviderCatalog(nextProvider);
+    if (!syncRes.ok) {
+      return res.status(400).json({ error: syncRes.error, provider: getPublicProviderSummary() });
+    }
+    return res.json({
+      success: true,
+      synced: true,
+      categoriesCount: syncRes.categoriesCount,
+      servicesCount: syncRes.servicesCount,
+      provider: syncRes.provider,
+    });
+  }
+
+  return res.json({ success: true, provider: getPublicProviderSummary() });
+});
+
+app.post('/api/admin/provider/sync-services', async (req, res) => {
+  const out = await syncSmmProviderCatalog();
+  if (!out.ok) return res.status(400).json({ error: out.error });
+  return res.json({
+    success: true,
+    balance: out.balance,
+    currency: out.currency,
+    categoriesCount: out.categoriesCount,
+    servicesCount: out.servicesCount,
+    provider: out.provider,
+  });
+});
+
+app.post('/api/admin/provider/sync-orders', async (req, res) => {
+  const out = await syncActiveProviderOrders();
+  return res.json({ success: true, ...out });
+});
+
 // ==================== SERVE BUILT REACT FRONTEND ====================
 const distDir = path.join(__dirname, 'dist');
 if (fs.existsSync(distDir)) {
@@ -2570,4 +2935,19 @@ initStore().then(() => {
   app.listen(PORT, () => {
     console.log(`[${BRAND_NAME}] Server live on port ${PORT}`);
   });
+
+  // Auto-load provider catalog on boot if enabled
+  const prov = getSmmProviderConfig();
+  if (prov.enabled && prov.apiUrl && prov.apiKey) {
+    syncSmmProviderCatalog(prov)
+      .then((r) => {
+        if (r.ok) console.log(`[SMM Provider] Boot synced ${r.servicesCount} services across ${r.categoriesCount} categories.`);
+      })
+      .catch(() => {});
+  }
+
+  // Background order status sync every 2 minutes
+  setInterval(() => {
+    syncActiveProviderOrders().catch(() => {});
+  }, 2 * 60 * 1000);
 });
