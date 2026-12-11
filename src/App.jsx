@@ -154,7 +154,18 @@ export default function App() {
       }).toString();
       const data = await apiJson(`/api/bootstrap?${qs}`);
       if (data?.success) {
-        if (Array.isArray(data.categories) && data.categories.length > 0) setCategories(data.categories);
+        if (Array.isArray(data.categories) && data.categories.length > 0) {
+          setCategories(data.categories);
+          setSelectedCategoryId((prevId) => {
+            const exists = data.categories.some((c) => c.id === prevId);
+            return exists ? prevId : data.categories[0].id;
+          });
+          setSelectedServiceId((prevSrvId) => {
+            const firstCat = data.categories[0];
+            const exists = data.categories.some((c) => (c.services || []).some((s) => s.id === prevSrvId));
+            return exists ? prevSrvId : (firstCat?.services?.[0]?.id || null);
+          });
+        }
         if (Array.isArray(data.customPlatforms)) setCustomPlatforms(data.customPlatforms);
         if (Array.isArray(data.hiddenPlatforms)) setHiddenPlatforms(data.hiddenPlatforms);
         if (Array.isArray(data.premiumProducts)) setPremiumProducts(data.premiumProducts);
@@ -293,6 +304,7 @@ export default function App() {
   const [selectedServiceId, setSelectedServiceId] = useState(categories[0]?.services?.[0]?.id || null);
 
   const [categoryOpen, setCategoryOpen] = useState(false);
+  const [categoryInnerSearch, setCategoryInnerSearch] = useState('');
   const [serviceOpen, setServiceOpen] = useState(false);
   const [serviceInnerSearch, setServiceInnerSearch] = useState('');
   const [favorites, setFavorites] = useState({});
@@ -364,6 +376,14 @@ export default function App() {
     }
     return list.slice(0, 8);
   }, [categories, quickSearch]);
+
+  const visibleCategoriesInDropdown = useMemo(() => {
+    const q = categoryInnerSearch.trim().toLowerCase();
+    const list = !q
+      ? filteredCategories
+      : filteredCategories.filter((c) => c.name.toLowerCase().includes(q));
+    return list.slice(0, 80);
+  }, [filteredCategories, categoryInnerSearch]);
 
   const visibleServicesInDropdown = useMemo(() => {
     if (!activeCategory) return [];
@@ -1451,14 +1471,33 @@ export default function App() {
                 </button>
 
                 {categoryOpen && filteredCategories.length > 0 && (
-                  <div className="bg-white rounded-[20px] border border-indigo-100 shadow-xl p-2.5 space-y-2 max-h-[320px] overflow-y-auto smm-scroll">
-                    {filteredCategories.map((cat) => {
+                  <div className="bg-white rounded-[20px] border border-indigo-100 shadow-xl p-2.5 space-y-2">
+                    {filteredCategories.length > 12 && (
+                      <div className="relative">
+                        <Search
+                          size={14}
+                          className="absolute left-3 top-1/2 -translate-y-1/2 text-indigo-400 pointer-events-none"
+                        />
+                        <input
+                          type="text"
+                          value={categoryInnerSearch}
+                          onChange={(e) => setCategoryInnerSearch(e.target.value)}
+                          placeholder={`ক্যাটাগরি খুঁজুন (${filteredCategories.length}টি)...`}
+                          className="w-full h-9 pl-8 pr-3 rounded-xl bg-[#F4F7FF] border border-indigo-100 text-[12px] font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-indigo-400"
+                        />
+                      </div>
+                    )}
+                    <div className="space-y-2 max-h-[300px] overflow-y-auto smm-scroll">
+                    {visibleCategoriesInDropdown.map((cat) => {
                       const isSel = cat.id === activeCategory?.id;
                       return (
                         <button
                           key={cat.id}
                           type="button"
-                          onClick={() => handleSelectCategory(cat)}
+                          onClick={() => {
+                            handleSelectCategory(cat);
+                            setCategoryInnerSearch('');
+                          }}
                           className={`w-full p-3 rounded-[16px] flex items-center justify-between gap-2.5 text-left transition cursor-pointer border ${
                             isSel
                               ? 'bg-gradient-to-r from-[#4338CA] to-[#0EA5E9] text-white border-indigo-400 shadow-md'
@@ -1490,6 +1529,12 @@ export default function App() {
                         </button>
                       );
                     })}
+                    {filteredCategories.length > visibleCategoriesInDropdown.length && (
+                      <p className="text-center text-[10.5px] font-bold text-slate-400 py-1.5">
+                        আরো {filteredCategories.length - visibleCategoriesInDropdown.length}টি ক্যাটাগরি আছে — উপরে সার্চ করে খুঁজুন 🔍
+                      </p>
+                    )}
+                    </div>
                   </div>
                 )}
               </section>

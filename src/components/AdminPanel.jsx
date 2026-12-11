@@ -708,9 +708,63 @@ export default function AdminPanel({
             />
           )}
 
-          {/* 2. SERVICES & CATEGORIES CRUD TAB — CLEAN SOCIAL MEDIA SERIAL -> PLATFORM PAGE -> FLOATING + */}
+          {/* 2. SERVICES & CATEGORIES TAB — LIVE API MODE OR MANUAL */}
           {adminTab === 'services' && (
-            !activePlatformId ? (
+            smmProvider?.enabled ? (
+              <div className="space-y-3.5">
+                <div className="rounded-[24px] bg-gradient-to-br from-[#312E81] via-[#4F46E5] to-[#0EA5E9] text-white p-5 shadow-lg space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-[10px] font-black uppercase tracking-wider">
+                      ⚡ 100% AUTO API MODE
+                    </span>
+                    <span className="text-[11px] font-black text-cyan-200">
+                      Profit: +{smmProvider.profitPercent || 0}%
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="text-[17px] font-black">
+                      SMM সার্ভিস সম্পূর্ণ API থেকে চলছে
+                    </h3>
+                    <p className="text-[11.5px] font-semibold text-indigo-100/90 mt-1 leading-relaxed">
+                      অ্যাডমিনকে আলাদা করে কোনো SMM ক্যাটাগরি বা সার্ভিস বানাতে হবে না। সব <b>{smmProvider.syncedCategoriesCount || 0}টি ক্যাটাগরি</b> ও <b>{smmProvider.syncedCount || 0}টি সার্ভিস</b> অটোমেটিক API থেকে ইউজার প্যানেলে দেখানো হচ্ছে এবং অর্ডার ডাইরেক্ট API-তে চলে যাচ্ছে।
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={provBusy}
+                      onClick={async () => {
+                        setProvBusy(true);
+                        try {
+                          const out = await onSyncProviderServices?.();
+                          showAdminToast('success', `✅ ${out?.servicesCount || 0}টি লাইভ সার্ভিস রি-সিঙ্ক হয়েছে!`);
+                        } catch (err) {
+                          showAdminToast('error', `❌ ${err?.message || 'সিঙ্ক ব্যর্থ!'}`);
+                        } finally {
+                          setProvBusy(false);
+                        }
+                      }}
+                      className="h-10 rounded-xl bg-white text-indigo-700 text-[11.5px] font-black cursor-pointer active:scale-95 transition disabled:opacity-60"
+                    >
+                      {provBusy ? 'Syncing...' : '🔄 Re-Sync API Services'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAdminTab('channel')}
+                      className="h-10 rounded-xl bg-white/15 border border-white/30 text-white text-[11.5px] font-black cursor-pointer active:scale-95 transition"
+                    >
+                      ⚙️ API Settings
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-[20px] bg-white border border-indigo-100 p-4 space-y-2 text-[12px] font-semibold text-slate-600">
+                  <p className="font-black text-slate-900">📌 কীভাবে কাজ করছে:</p>
+                  <p>• <b>SMM অর্ডার:</b> সম্পূর্ণ অটোমেটিক API থেকে ক্যাটাগরি ও সার্ভিস লোড হয় এবং অর্ডার করলে <b>Admin → ORDERS</b> ও <b>API Provider</b> দুই জায়গাতেই চলে যায়।</p>
+                  <p>• <b>Premium সেকশন:</b> YouTube, Telegram, TikTok Coins ইত্যাদি আগের মতোই <b>PREMIUM</b> ট্যাব থেকে অ্যাডমিন নিজে ম্যানেজ করবেন।</p>
+                </div>
+              </div>
+            ) : !activePlatformId ? (
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -1320,6 +1374,11 @@ export default function AdminPanel({
                         {isPremium && (
                           <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9.5px] font-black shrink-0 flex items-center gap-0.5">
                             <Crown size={10} /> PREMIUM
+                          </span>
+                        )}
+                        {ord.providerOrderId && (
+                          <span className="px-2 py-0.5 rounded-full bg-cyan-50 border border-cyan-200 text-cyan-700 text-[9.5px] font-black shrink-0">
+                            ⚡ API #{ord.providerOrderId}
                           </span>
                         )}
                       </div>

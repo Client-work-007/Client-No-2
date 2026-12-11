@@ -70,7 +70,7 @@ const DEFAULT_SMM_PROVIDER = {
   usdToBdt: 125,
   profitPercent: 20,
   autoForwardOrders: true,
-  hideManualServices: false,
+  hideManualServices: true,
   lastSyncAt: '',
   syncedCount: 0,
   syncedCategoriesCount: 0,
@@ -236,8 +236,8 @@ function getAllEffectiveCategories() {
   const cfg = getSmmProviderConfig();
   const manualCats = Array.from(memStore.categories.values());
   if (cfg.enabled && providerCategoriesCache.length > 0) {
-    if (cfg.hideManualServices) return providerCategoriesCache;
-    return [...providerCategoriesCache, ...manualCats];
+    // Pure API Mode: SMM catalog is 100% fetched from Provider API
+    return providerCategoriesCache;
   }
   return manualCats;
 }
