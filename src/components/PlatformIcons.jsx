@@ -156,24 +156,205 @@ export function PlatformBadgeIcon({ platform, size = 28, active = false, logoUrl
 
     case 'tiktok_coin':
       return (
-        <svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+        <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
           <defs>
-            <linearGradient id="ttCoinOuter" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-              <stop stopColor="#FDE047" />
-              <stop offset="0.5" stopColor="#F59E0B" />
-              <stop offset="1" stopColor="#D97706" />
+            <linearGradient id="ttCoinRim" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+              <stop stopColor="#FFF08A" />
+              <stop offset="0.45" stopColor="#F59E0B" />
+              <stop offset="1" stopColor="#B45309" />
             </linearGradient>
-            <linearGradient id="ttCoinInner" x1="8" y1="6" x2="28" y2="30" gradientUnits="userSpaceOnUse">
+            <radialGradient id="ttCoinFace" cx="35%" cy="28%" r="72%">
               <stop stopColor="#FEF08A" />
-              <stop offset="1" stopColor="#F59E0B" />
+              <stop offset="0.55" stopColor="#FBBF24" />
+              <stop offset="1" stopColor="#D97706" />
+            </radialGradient>
+          </defs>
+          <circle cx="20" cy="20" r="18.5" fill="url(#ttCoinRim)" stroke="#92400E" strokeWidth="1" />
+          <circle cx="20" cy="20" r="15" fill="url(#ttCoinFace)" stroke="#FFFBEB" strokeOpacity="0.8" strokeWidth="1.2" />
+          {/* Official 3D TikTok Note (Cyan + Pink + Black) */}
+          <g transform="translate(0.5, 0.5)">
+            {/* Cyan offset */}
+            <path
+              d="M21.8 10.6C22.4 12.6 24 14 26 14.3V17.1C24.4 17 23 16.4 21.8 15.5V21.7C21.8 25.1 19 27.8 15.6 27.8C12.2 27.8 9.5 25.1 9.5 21.7C9.5 18.3 12.2 15.6 15.6 15.6C16 15.6 16.4 15.7 16.8 15.8V19C16.4 18.9 16 18.8 15.6 18.8C14 18.8 12.7 20.1 12.7 21.7C12.7 23.3 14 24.6 15.6 24.6C17.2 24.6 18.5 23.3 18.5 21.6V10.6H21.8Z"
+              fill="#25F4EE"
+              transform="translate(-1, -0.7)"
+            />
+            {/* Pink offset */}
+            <path
+              d="M21.8 10.6C22.4 12.6 24 14 26 14.3V17.1C24.4 17 23 16.4 21.8 15.5V21.7C21.8 25.1 19 27.8 15.6 27.8C12.2 27.8 9.5 25.1 9.5 21.7C9.5 18.3 12.2 15.6 15.6 15.6C16 15.6 16.4 15.7 16.8 15.8V19C16.4 18.9 16 18.8 15.6 18.8C14 18.8 12.7 20.1 12.7 21.7C12.7 23.3 14 24.6 15.6 24.6C17.2 24.6 18.5 23.3 18.5 21.6V10.6H21.8Z"
+              fill="#FE2C55"
+              transform="translate(1, 0.8)"
+            />
+            {/* Core Black Note */}
+            <path
+              d="M21.8 10.6C22.4 12.6 24 14 26 14.3V17.1C24.4 17 23 16.4 21.8 15.5V21.7C21.8 25.1 19 27.8 15.6 27.8C12.2 27.8 9.5 25.1 9.5 21.7C9.5 18.3 12.2 15.6 15.6 15.6C16 15.6 16.4 15.7 16.8 15.8V19C16.4 18.9 16 18.8 15.6 18.8C14 18.8 12.7 20.1 12.7 21.7C12.7 23.3 14 24.6 15.6 24.6C17.2 24.6 18.5 23.3 18.5 21.6V10.6H21.8Z"
+              fill="#09090B"
+            />
+          </g>
+        </svg>
+      );
+
+    case 'snapchat':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill="#FFFC00" />
+          <path
+            d="M16 7.5C12.8 7.5 10.8 9.7 10.8 12.9C10.8 13.7 10.9 14.5 11 14.8C10.5 15 10 14.8 9.7 14.8C9.2 14.8 8.8 15.2 8.8 15.6C8.8 16.1 9.4 16.4 10.3 16.7C10.1 17.8 9.1 19.7 7.4 20.3C7.1 20.4 7 20.7 7.1 21C7.3 21.5 8.5 21.8 9.7 22C9.9 22.5 10.1 23 10.5 23.1C11 23.2 11.7 22.9 12.6 22.9C13.6 22.9 14.5 23.8 16 23.8C17.5 23.8 18.4 22.9 19.4 22.9C20.3 22.9 21 23.2 21.5 23.1C21.9 23 22.1 22.5 22.3 22C23.5 21.8 24.7 21.5 24.9 21C25 20.7 24.9 20.4 24.6 20.3C22.9 19.7 21.9 17.8 21.7 16.7C22.6 16.4 23.2 16.1 23.2 15.6C23.2 15.2 22.8 14.8 22.3 14.8C22 14.8 21.5 15 21 14.8C21.1 14.5 21.2 13.7 21.2 12.9C21.2 9.7 19.2 7.5 16 7.5Z"
+            fill="#FFFFFF"
+            stroke="#0F172A"
+            strokeWidth="1.2"
+          />
+        </svg>
+      );
+
+    case 'threads':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill={active ? '#FFFFFF' : '#09090B'} />
+          <path
+            d="M19.8 15.5C19.5 12.8 18.1 11.4 15.8 11.4C14 11.4 12.6 12.3 12 13.6L13.7 14.4C14.1 13.5 14.9 13 15.8 13C17.1 13 17.9 13.8 18 15.1C17.3 14.9 16.5 14.8 15.6 14.8C13.2 14.8 11.6 16.1 11.6 18C11.6 19.9 13.1 21.1 15.2 21.1C17.3 21.1 18.7 20 19.4 18.1C20.4 18.6 21 19.5 21 20.7C21 22.6 19.1 23.9 16.2 23.9C12.3 23.9 9.7 21.2 9.7 16.3C9.7 11.4 12.4 8.5 16.3 8.5C19.8 8.5 22 10.6 22.5 13.9H24.3C23.8 9.6 20.7 6.8 16.3 6.8C11.3 6.8 7.9 10.4 7.9 16.3C7.9 22.1 11.3 25.6 16.2 25.6C20.2 25.6 22.8 23.5 22.8 20.6C22.8 18.4 21.6 16.7 19.8 15.5ZM15.4 19.5C14.2 19.5 13.4 18.9 13.4 17.9C13.4 16.9 14.3 16.3 15.8 16.3C16.7 16.3 17.4 16.4 18.1 16.7C17.8 18.5 16.8 19.5 15.4 19.5Z"
+            fill={active ? '#09090B' : '#FFFFFF'}
+          />
+        </svg>
+      );
+
+    case 'linkedin':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8" fill={active ? '#FFFFFF' : '#0A66C2'} />
+          <circle cx="10.2" cy="10.5" r="1.9" fill={active ? '#0A66C2' : '#FFFFFF'} />
+          <rect x="8.5" y="14" width="3.4" height="10" rx="1" fill={active ? '#0A66C2' : '#FFFFFF'} />
+          <path
+            d="M14.5 14H17.7V15.5C18.3 14.6 19.5 13.8 21.1 13.8C23.7 13.8 24.8 15.5 24.8 18.4V24H21.4V19C21.4 17.5 20.9 16.7 19.7 16.7C18.5 16.7 17.9 17.5 17.9 19V24H14.5V14Z"
+            fill={active ? '#0A66C2' : '#FFFFFF'}
+          />
+        </svg>
+      );
+
+    case 'twitch':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill={active ? '#FFFFFF' : '#9146FF'} />
+          <path d="M9.5 8H23.5V18.2L20 21.7H16.8L14.2 24.2V21.7H9.5V8Z" fill={active ? '#9146FF' : '#FFFFFF'} />
+          <rect x="14.2" y="11.5" width="2" height="5.2" rx="0.8" fill={active ? '#FFFFFF' : '#9146FF'} />
+          <rect x="18.6" y="11.5" width="2" height="5.2" rx="0.8" fill={active ? '#FFFFFF' : '#9146FF'} />
+        </svg>
+      );
+
+    case 'kick':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill="#0B0E11" />
+          <path d="M9.5 8H14.5V13.2L18.5 8H23.2L17.8 15.4L23.5 24H18.5L14.5 17.8V24H9.5V8Z" fill="#53FC18" />
+        </svg>
+      );
+
+    case 'shopee':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill="#EE4D2D" />
+          <path d="M12.2 12C12.2 9.8 13.9 8 16 8C18.1 8 19.8 9.8 19.8 12" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+          <rect x="8.5" y="12" width="15" height="12.5" rx="3" fill="#FFFFFF" />
+          <path d="M18.6 15.4C18 14.8 17 14.5 16 14.5C14.6 14.5 13.7 15.2 13.7 16.2C13.7 17.3 14.7 17.7 16 18C17.4 18.3 18.5 18.8 18.5 20.1C18.5 21.4 17.4 22.1 15.9 22.1C14.7 22.1 13.6 21.6 13 20.9" stroke="#EE4D2D" strokeWidth="1.9" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'discord':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill={active ? '#FFFFFF' : '#5865F2'} />
+          <path
+            d="M22.2 10.6C20.9 10 19.5 9.6 18.1 9.3L17.6 10.3C16.5 10.1 15.5 10.1 14.4 10.3L13.9 9.3C12.5 9.6 11.1 10 9.8 10.6C7.2 14.4 6.5 18.2 6.8 21.9C8.4 23.1 10.2 23.8 11.9 24.3L12.9 22.7C12.1 22.4 11.4 22 10.8 21.6L11.3 21.2C14.2 22.5 17.8 22.5 20.7 21.2L21.2 21.6C20.6 22 19.9 22.4 19.1 22.7L20.1 24.3C21.8 23.8 23.6 23.1 25.2 21.9C25.6 17.6 24.5 13.9 22.2 10.6Z"
+            fill={active ? '#5865F2' : '#FFFFFF'}
+          />
+          <circle cx="13" cy="17.2" r="1.6" fill={active ? '#FFFFFF' : '#5865F2'} />
+          <circle cx="19" cy="17.2" r="1.6" fill={active ? '#FFFFFF' : '#5865F2'} />
+        </svg>
+      );
+
+    case 'pinterest':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <circle cx="16" cy="16" r="14.5" fill="#E60023" />
+          <path
+            d="M16.3 8.2C11.9 8.2 9.4 11.1 9.4 14.5C9.4 16.2 10.2 17.7 11.5 18.2C11.7 18.3 11.9 18.2 12 18L12.3 16.7C12.4 16.5 12.3 16.4 12.2 16.2C11.8 15.7 11.6 15.1 11.6 14.3C11.6 12.2 13.3 10.3 16 10.3C18.4 10.3 19.8 11.8 19.8 13.9C19.8 16.5 18.5 18.4 16.8 18.4C15.8 18.4 15.1 17.6 15.3 16.6C15.6 15.4 16.1 14.1 16.1 13.2C16.1 12.4 15.7 11.8 14.8 11.8C13.8 11.8 13 12.9 13 14.3C13 15.2 13.3 15.8 13.3 15.8L12.1 21C11.8 22.3 12 23.9 12.1 24.2C12.1 24.3 12.3 24.4 12.4 24.2C12.6 24 13.7 22.5 14.1 21.1L14.7 18.7C15.2 19.4 16.3 20 17.4 20C20.7 20 22.9 17.1 22.9 13.7C22.9 10.6 20.1 8.2 16.3 8.2Z"
+            fill="#FFFFFF"
+          />
+        </svg>
+      );
+
+    case 'reddit':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <circle cx="16" cy="16" r="14.5" fill="#FF4500" />
+          <ellipse cx="16" cy="18.2" rx="7.5" ry="5.4" fill="#FFFFFF" />
+          <circle cx="13.2" cy="17.8" r="1.2" fill="#FF4500" />
+          <circle cx="18.8" cy="17.8" r="1.2" fill="#FF4500" />
+          <path d="M13.5 20.5C14.8 21.4 17.2 21.4 18.5 20.5" stroke="#FF4500" strokeWidth="1.4" strokeLinecap="round" />
+          <path d="M16 12.8L17.8 8.8L21.5 9.6" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="22.4" cy="9.8" r="1.5" fill="#FFFFFF" />
+        </svg>
+      );
+
+    case 'soundcloud':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill="#FF5500" />
+          <path d="M14.5 21.5H23.2C24.8 21.5 26 20.3 26 18.7C26 17.2 24.9 16 23.4 15.9C23.1 13.2 20.8 11.2 18.1 11.2C16.7 11.2 15.4 11.8 14.5 12.7V21.5Z" fill="#FFFFFF" />
+          <rect x="11.5" y="14" width="1.7" height="7.5" rx="0.85" fill="#FFFFFF" />
+          <rect x="8.6" y="15.8" width="1.7" height="5.7" rx="0.85" fill="#FFFFFF" />
+          <rect x="5.8" y="17.4" width="1.7" height="4.1" rx="0.85" fill="#FFFFFF" />
+        </svg>
+      );
+
+    case 'kwai':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill="#FF6A00" />
+          <circle cx="12.5" cy="11.8" r="3" fill="#FFFFFF" />
+          <circle cx="19.5" cy="11.8" r="3" fill="#FFFFFF" />
+          <rect x="8.5" y="15.5" width="11.5" height="8" rx="2.5" fill="#FFFFFF" />
+          <path d="M20.5 17.5L24.5 15.5V23.5L20.5 21.5V17.5Z" fill="#FFFFFF" />
+        </svg>
+      );
+
+    case 'likee':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <defs>
+            <linearGradient id="likeeGrad" x1="3" y1="3" x2="29" y2="29" gradientUnits="userSpaceOnUse">
+              <stop stopColor="#FF3B8D" />
+              <stop offset="0.55" stopColor="#FF7A2F" />
+              <stop offset="1" stopColor="#FFD233" />
             </linearGradient>
           </defs>
-          <circle cx="18" cy="18" r="16.5" fill="url(#ttCoinOuter)" stroke="#B45309" strokeWidth="1.2" />
-          <circle cx="18" cy="18" r="13" fill="url(#ttCoinInner)" stroke="#FFFBEB" strokeOpacity="0.65" strokeWidth="1.2" />
-          <path
-            d="M21.2 10.5C21.8 12.2 23.2 13.4 25 13.6V16.2C23.6 16.1 22.3 15.6 21.2 14.8V20.1C21.2 23.1 18.8 25.4 15.9 25.4C13 25.4 10.7 23.1 10.7 20.2C10.7 17.3 13 15 15.9 15C16.3 15 16.6 15.1 16.9 15.2V18C16.6 17.9 16.3 17.8 15.9 17.8C14.6 17.8 13.5 18.9 13.5 20.2C13.5 21.5 14.6 22.6 15.9 22.6C17.3 22.6 18.4 21.6 18.4 20V10.5H21.2Z"
-            fill="#78350F"
-          />
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill="url(#likeeGrad)" />
+          <path d="M16 23.5C16 23.5 9 18.8 9 13.8C9 11.4 10.9 9.6 13.1 9.6C14.5 9.6 15.5 10.3 16 11.2C16.5 10.3 17.5 9.6 18.9 9.6C21.1 9.6 23 11.4 23 13.8C23 18.8 16 23.5 16 23.5Z" fill="#FFFFFF" />
+        </svg>
+      );
+
+    case 'vk':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill="#0077FF" />
+          <path d="M16.8 21.5C11.2 21.5 8 17.7 7.8 11.2H10.6C10.8 15.9 12.8 17.9 14.5 18.3V11.2H17.2V15.3C18.8 15.1 20.6 13.3 21.2 11.2H23.8C23.3 13.8 21.4 15.7 20.1 16.5C21.4 17.1 23.6 18.8 24.4 21.5H21.5C20.8 19.5 19.2 18 17.2 17.8V21.5H16.8Z" fill="#FFFFFF" />
+        </svg>
+      );
+
+    case 'vimeo':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill="#1AB7EA" />
+          <path d="M24.2 12.2C24.1 14.4 22.5 17.4 19.5 21.3C16.4 25.3 13.8 27.3 11.7 27.3C10.4 27.3 9.3 26.1 8.4 23.7L6.6 17.2C5.9 14.8 5.2 13.6 4.4 13.6C4.2 13.6 3.6 14 2.7 14.6L1.7 13.3C2.7 12.4 3.7 11.5 4.7 10.6C6.1 9.4 7.1 8.8 7.8 8.7C9.4 8.5 10.4 9.7 10.8 12.2C11.2 14.9 11.5 16.6 11.7 17.3C12.2 19.6 12.8 20.7 13.4 20.7C13.9 20.7 14.6 19.9 15.6 18.3C16.6 16.8 17.1 15.6 17.2 14.8C17.3 13.4 16.8 12.7 15.6 12.7C15 12.7 14.4 12.8 13.8 13.1C15 9.2 17.3 7.3 20.6 7.4C23.1 7.5 24.3 9.1 24.2 12.2Z" transform="scale(0.82) translate(5.5, 4.5)" fill="#FFFFFF" />
+        </svg>
+      );
+
+    case 'quora':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8.5" fill="#B92B27" />
+          <circle cx="15.5" cy="15.5" r="6.5" stroke="#FFFFFF" strokeWidth="2.8" />
+          <path d="M18 19.2L22.5 23.8" stroke="#FFFFFF" strokeWidth="2.8" strokeLinecap="round" />
         </svg>
       );
 

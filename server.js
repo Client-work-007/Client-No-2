@@ -80,15 +80,47 @@ const DEFAULT_SMM_PROVIDER = {
 let providerCategoriesCache = [];
 
 function detectPlatformFromText(catName = '', srvName = '') {
-  const txt = `${catName} ${srvName}`.toLowerCase();
-  if (txt.includes('facebook') || /\bfb\b/.test(txt)) return 'facebook';
-  if (txt.includes('instagram') || /\big\b/.test(txt) || txt.includes('insta')) return 'instagram';
-  if (txt.includes('youtube') || /\byt\b/.test(txt)) return 'youtube';
-  if (txt.includes('tiktok') || txt.includes('tik tok')) return 'tiktok';
-  if (txt.includes('telegram') || /\btg\b/.test(txt)) return 'telegram';
-  if (txt.includes('twitter') || /\bx\s*[-|(]/.test(txt) || txt.includes('tweet')) return 'twitter';
-  if (txt.includes('whatsapp')) return 'whatsapp';
-  if (txt.includes('website') || txt.includes('traffic') || txt.includes('seo') || txt.includes('google')) return 'seo';
+  const cat = String(catName || '').toLowerCase();
+  const txt = `${cat} ${String(srvName || '').toLowerCase()}`;
+  // Check category name first for accuracy (avoid false positives like "instant" matching "insta")
+  const match = (re) => re.test(cat) || re.test(txt);
+
+  if (/\bfacebook\b|\bfb\b/.test(cat)) return 'facebook';
+  if (/\binstagram\b|\binsta\b|\big\b/.test(cat)) return 'instagram';
+  if (/\byoutube\b|\byt\b/.test(cat)) return 'youtube';
+  if (/\btiktok\b|\btik\s*tok\b/.test(cat)) return 'tiktok';
+  if (/\btelegram\b|\btg\b/.test(cat)) return 'telegram';
+  if (/\btwitter\b|\bx\s*[-|(]|\btweet\b/.test(cat)) return 'twitter';
+  if (/\bwhatsapp\b/.test(cat)) return 'whatsapp';
+
+  // Extra API platforms (shown cleanly under "More" with real official logos!)
+  if (match(/\bspotify\b/)) return 'spotify';
+  if (match(/\bsnapchat\b/)) return 'snapchat';
+  if (match(/\bthreads\b/)) return 'threads';
+  if (match(/\blinkedin\b/)) return 'linkedin';
+  if (match(/\btwitch\b/)) return 'twitch';
+  if (match(/\bkick\b/)) return 'kick';
+  if (match(/\bshopee\b/)) return 'shopee';
+  if (match(/\bdiscord\b/)) return 'discord';
+  if (match(/\bpinterest\b/)) return 'pinterest';
+  if (match(/\breddit\b/)) return 'reddit';
+  if (match(/\bsoundcloud\b/)) return 'soundcloud';
+  if (match(/\bkwai\b/)) return 'kwai';
+  if (match(/\blikee\b/)) return 'likee';
+  if (match(/\bvk\b|vkontakte/)) return 'vk';
+  if (match(/\bvimeo\b/)) return 'vimeo';
+  if (match(/\bquora\b/)) return 'quora';
+  if (match(/\bwebsite\b|\btraffic\b|\bseo\b|\bgoogle\b/)) return 'seo';
+
+  // Fallback check on full text for main platforms
+  if (/\bfacebook\b/.test(txt)) return 'facebook';
+  if (/\binstagram\b/.test(txt)) return 'instagram';
+  if (/\byoutube\b/.test(txt)) return 'youtube';
+  if (/\btiktok\b/.test(txt)) return 'tiktok';
+  if (/\btelegram\b/.test(txt)) return 'telegram';
+  if (/\btwitter\b/.test(txt)) return 'twitter';
+  if (/\bwhatsapp\b/.test(txt)) return 'whatsapp';
+
   return 'others';
 }
 

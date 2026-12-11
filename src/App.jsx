@@ -337,6 +337,49 @@ export default function App() {
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
+  const MAIN_PLATFORM_IDS = ['all', 'facebook', 'instagram', 'youtube', 'tiktok', 'telegram', 'twitter', 'whatsapp'];
+  const EXTRA_PLATFORM_LABELS = {
+    spotify: 'Spotify',
+    seo: 'Website Traffic',
+    snapchat: 'Snapchat',
+    threads: 'Threads',
+    linkedin: 'LinkedIn',
+    twitch: 'Twitch',
+    kick: 'Kick',
+    shopee: 'Shopee',
+    discord: 'Discord',
+    pinterest: 'Pinterest',
+    reddit: 'Reddit',
+    soundcloud: 'SoundCloud',
+    kwai: 'Kwai',
+    likee: 'Likee',
+    vk: 'VK',
+    vimeo: 'Vimeo',
+    quora: 'Quora',
+    others: 'Other Services',
+  };
+
+  const morePlatformsList = useMemo(() => {
+    const map = new Map();
+    for (const cp of customPlatforms || []) {
+      map.set(cp.id, { id: cp.id, name: cp.name, logoUrl: cp.logoUrl, count: 0 });
+    }
+    for (const c of categories || []) {
+      const pid = c.platform;
+      if (!pid || MAIN_PLATFORM_IDS.includes(pid)) continue;
+      if (!map.has(pid)) {
+        map.set(pid, {
+          id: pid,
+          name: EXTRA_PLATFORM_LABELS[pid] || pid.charAt(0).toUpperCase() + pid.slice(1),
+          logoUrl: '',
+          count: 0,
+        });
+      }
+      map.get(pid).count += 1;
+    }
+    return Array.from(map.values()).sort((a, b) => (b.count || 0) - (a.count || 0));
+  }, [categories, customPlatforms]);
+
   const filteredCategories = useMemo(() => {
     const visibleCats = categories.filter((c) => !hiddenPlatforms.includes(c.platform));
     if (selectedPlatform === 'all') return visibleCats;
@@ -1300,17 +1343,17 @@ export default function App() {
                         ← Back
                       </button>
                       <span className="text-[11px] font-extrabold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full">
-                        More Platforms ({customPlatforms.length})
+                        More Platforms ({morePlatformsList.length})
                       </span>
                     </div>
 
-                    {customPlatforms.length === 0 ? (
+                    {morePlatformsList.length === 0 ? (
                       <div className="rounded-[18px] bg-white border border-indigo-100 p-4 text-center text-[12px] font-bold text-slate-500">
-                        এখনো কোনো কাস্টম প্ল্যাটফর্ম যোগ করা হয়নি (Admin → SMM → New Platform)
+                        কোনো অতিরিক্ত প্ল্যাটফর্ম পাওয়া যায়নি।
                       </div>
                     ) : (
-                      <div className="grid grid-cols-4 gap-2.5">
-                        {customPlatforms.map((plat) => {
+                      <div className="grid grid-cols-4 gap-2">
+                        {morePlatformsList.map((plat) => {
                           const isActive = selectedPlatform === plat.id;
                           return (
                             <button
@@ -1324,7 +1367,7 @@ export default function App() {
                               }`}
                             >
                               <PlatformBadgeIcon platform={plat.id} logoUrl={plat.logoUrl} size={28} active={isActive} />
-                              <span className="text-[10px] font-black truncate max-w-full leading-tight">
+                              <span className="text-[9.5px] font-black truncate max-w-full leading-tight">
                                 {plat.name}
                               </span>
                             </button>
@@ -1335,7 +1378,14 @@ export default function App() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-5 gap-2.5">
-                    {PLATFORMS.filter((plat) => !hiddenPlatforms.includes(plat.id)).map((plat) => {
+                    {[
+                      ...PLATFORMS.filter(
+                        (plat) =>
+                          MAIN_PLATFORM_IDS.includes(plat.id) &&
+                          !hiddenPlatforms.includes(plat.id)
+                      ),
+                      { id: 'others', name: 'More Platforms' },
+                    ].map((plat) => {
                       const isActive = selectedPlatform === plat.id;
                       return (
                         <button
@@ -1344,8 +1394,8 @@ export default function App() {
                           onClick={() => {
                             if (plat.id === 'others') {
                               setShowCustomPlatforms(true);
-                              if (customPlatforms.length > 0) {
-                                handleSelectPlatform(customPlatforms[0].id);
+                              if (morePlatformsList.length > 0) {
+                                handleSelectPlatform(morePlatformsList[0].id);
                               } else {
                                 handleSelectPlatform('others');
                               }
