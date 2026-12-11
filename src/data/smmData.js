@@ -51,7 +51,6 @@ export const PLATFORMS = [
   { id: 'twitter', name: 'X (Twitter)' },
   { id: 'whatsapp', name: 'WhatsApp' },
   { id: 'seo', name: 'Traffic & SEO' },
-  { id: 'freefire', name: 'Free Fire' },
 ];
 
 export const PREMIUM_PLATFORMS = [
