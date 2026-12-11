@@ -1377,16 +1377,20 @@ export default function App() {
                     )}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-5 gap-2.5">
+                  <div className="grid grid-cols-4 gap-2.5">
                     {[
+                      { id: 'others', name: 'More Platforms' },
                       ...PLATFORMS.filter(
                         (plat) =>
+                          plat.id !== 'all' &&
                           MAIN_PLATFORM_IDS.includes(plat.id) &&
                           !hiddenPlatforms.includes(plat.id)
                       ),
-                      { id: 'others', name: 'More Platforms' },
                     ].map((plat) => {
-                      const isActive = selectedPlatform === plat.id;
+                      const isActive =
+                        plat.id === 'others'
+                          ? selectedPlatform === 'all' || selectedPlatform === 'others'
+                          : selectedPlatform === plat.id;
                       return (
                         <button
                           key={plat.id}
@@ -1404,7 +1408,7 @@ export default function App() {
                             }
                           }}
                           title={plat.name}
-                          className={`aspect-square rounded-[18px] flex items-center justify-center transition-all duration-200 active:scale-92 cursor-pointer border ${
+                          className={`h-[64px] rounded-[18px] flex items-center justify-center transition-all duration-200 active:scale-92 cursor-pointer border ${
                             isActive
                               ? 'bg-gradient-to-br from-[#4338CA] to-[#0EA5E9] border-indigo-400 shadow-[0_10px_22px_-6px_rgba(79,70,229,0.65)] scale-[1.03]'
                               : 'bg-white border-indigo-100/90 shadow-[0_6px_16px_-8px_rgba(79,70,229,0.16)] hover:border-indigo-200'

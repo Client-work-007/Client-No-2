@@ -1001,13 +1001,13 @@ export function FundsPage({
       return (
         <span
           className={`${
-            isGrid ? 'w-[96px] h-[52px] rounded-2xl px-1.5 py-1' : 'w-12 h-11 rounded-xl p-1'
+            isGrid ? 'w-[72px] h-[42px] rounded-xl px-2 py-1' : 'w-12 h-11 rounded-xl p-1'
           } bg-white shadow-xs border border-pink-100/90 flex items-center justify-center shrink-0 overflow-hidden`}
         >
           <img
             src="https://trustpay-bot.com/app/bkash.png"
             alt="bKash"
-            className="w-full h-full object-contain scale-[1.18]"
+            className="w-full h-full object-contain"
           />
         </span>
       );
@@ -1016,13 +1016,13 @@ export function FundsPage({
       return (
         <span
           className={`${
-            isGrid ? 'w-[96px] h-[52px] rounded-2xl px-1.5 py-1' : 'w-12 h-11 rounded-xl p-1'
+            isGrid ? 'w-[72px] h-[42px] rounded-xl px-2 py-1' : 'w-12 h-11 rounded-xl p-1'
           } bg-white shadow-xs border border-orange-100/90 flex items-center justify-center shrink-0 overflow-hidden`}
         >
           <img
             src="https://trustpay-bot.com/app/nagad.png"
             alt="Nagad"
-            className="w-full h-full object-contain scale-[1.18]"
+            className="w-full h-full object-contain"
           />
         </span>
       );
@@ -1031,7 +1031,7 @@ export function FundsPage({
       return (
         <span
           className={`${
-            isGrid ? 'w-[52px] h-[52px] rounded-2xl' : 'w-11 h-11 rounded-xl'
+            isGrid ? 'w-[42px] h-[42px] rounded-xl' : 'w-11 h-11 rounded-xl'
           } shadow-sm flex items-center justify-center shrink-0 overflow-hidden`}
         >
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="100%" height="100%" aria-label="USDT BEP-20">
@@ -1047,7 +1047,7 @@ export function FundsPage({
     return (
       <span
         className={`${
-          isGrid ? 'w-[52px] h-[52px] rounded-2xl' : 'w-11 h-11 rounded-xl'
+          isGrid ? 'w-[42px] h-[42px] rounded-xl' : 'w-11 h-11 rounded-xl'
         } shadow-sm flex items-center justify-center shrink-0 overflow-hidden`}
       >
         <svg width="100%" height="100%" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="GRAM (TON)">
@@ -1534,8 +1534,8 @@ export function FundsPage({
                   {isSel && <Check size={11} strokeWidth={3} />}
                 </span>
 
-                {/* Big Centered Official Logo */}
-                <div className="flex items-center justify-center h-[54px]">{methodIcon(m, true)}</div>
+                {/* Balanced Centered Official Logo */}
+                <div className="flex items-center justify-center h-[44px]">{methodIcon(m, true)}</div>
 
                 {/* Centered Title + Badge */}
                 <div className="w-full min-w-0 space-y-1">
