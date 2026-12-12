@@ -62,11 +62,11 @@ function maskSecretKey(k) {
 }
 
 const DEFAULT_SMM_PROVIDER = {
-  name: 'DisneySMM',
-  apiUrl: String(process.env.SMM_PROVIDER_URL || 'https://disneysmm.com/api/v2').trim(),
+  name: 'SMMGen',
+  apiUrl: String(process.env.SMM_PROVIDER_URL || 'https://my.smmgen.com/api/v2').trim(),
   apiKey: String(process.env.SMM_PROVIDER_API_KEY || '').trim(),
   enabled: false,
-  currency: 'BDT',
+  currency: 'USD',
   usdToBdt: 125,
   profitPercent: 20,
   autoForwardOrders: true,
@@ -309,6 +309,7 @@ async function syncActiveProviderOrders() {
 
   for (const ord of batchOrders) {
     let stData = statusMap[String(ord.providerOrderId)];
+    if (stData && stData.error) continue;
     if (!stData || !stData.status) {
       const res = await callSmmProvider({ action: 'status', order: ord.providerOrderId }, cfg);
       if (!res.ok || !res.data || !res.data.status) continue;
@@ -2967,6 +2968,35 @@ app.post('/api/admin/provider/sync-services', async (req, res) => {
 app.post('/api/admin/provider/sync-orders', async (req, res) => {
   const out = await syncActiveProviderOrders();
   return res.json({ success: true, ...out });
+});
+
+app.post('/api/admin/orders/:id/refill', async (req, res) => {
+  const ord = memStore.orders.get(String(req.params.id));
+  if (!ord) return res.status(404).json({ error: 'Order not found' });
+  if (!ord.providerOrderId) return res.status(400).json({ error: 'এটি API অর্ডার নয়।' });
+  const out = await callSmmProvider({ action: 'refill', order: String(ord.providerOrderId) });
+  if (!out.ok) return res.status(400).json({ error: out.error || 'Refill ব্যর্থ হয়েছে।' });
+  const refillId = out.data?.refill ? String(out.data.refill) : 'requested';
+  ord.refillId = refillId;
+  ord.updatedAt = formatBdTime();
+  await dbSet('orders', ord.id, ord);
+  return res.json({ success: true, refillId, order: ord });
+});
+
+app.post('/api/admin/orders/:id/provider-cancel', async (req, res) => {
+  const ord = memStore.orders.get(String(req.params.id));
+  if (!ord) return res.status(404).json({ error: 'Order not found' });
+  if (!ord.providerOrderId) return res.status(400).json({ error: 'এটি API অর্ডার নয়।' });
+  const out = await callSmmProvider({ action: 'cancel', orders: String(ord.providerOrderId) });
+  if (!out.ok) return res.status(400).json({ error: out.error || 'API Cancel ব্যর্থ হয়েছে।' });
+  const firstItem = Array.isArray(out.data) ? out.data[0] : out.data;
+  if (firstItem?.cancel && typeof firstItem.cancel === 'object' && firstItem.cancel.error) {
+    return res.status(400).json({ error: String(firstItem.cancel.error) });
+  }
+  ord.providerCancelRequested = true;
+  ord.updatedAt = formatBdTime();
+  await dbSet('orders', ord.id, ord);
+  return res.json({ success: true, data: out.data, order: ord });
 });
 
 // ==================== SERVE BUILT REACT FRONTEND ====================

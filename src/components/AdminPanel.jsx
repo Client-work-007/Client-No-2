@@ -181,8 +181,8 @@ export default function AdminPanel({
   const [otpTgDraft, setOtpTgDraft] = useState(String(adminOtpTelegramId || '8799135330'));
   const [savingOtpTg, setSavingOtpTg] = useState(false);
 
-  // SMM Provider API v2 (DisneySMM) Draft State
-  const [provUrlDraft, setProvUrlDraft] = useState(smmProvider?.apiUrl || 'https://disneysmm.com/api/v2');
+  // SMM Provider API v2 (SMMGen) Draft State
+  const [provUrlDraft, setProvUrlDraft] = useState(smmProvider?.apiUrl || 'https://my.smmgen.com/api/v2');
   const [provKeyDraft, setProvKeyDraft] = useState('');
   const [provEnabled, setProvEnabled] = useState(Boolean(smmProvider?.enabled));
   const [provAutoForward, setProvAutoForward] = useState(smmProvider?.autoForwardOrders !== false);
@@ -1475,6 +1475,51 @@ export default function AdminPanel({
                         </button>
                       ))}
                     </div>
+
+                    {ord.providerOrderId && (
+                      <div className="grid grid-cols-2 gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const r = await fetch(`/api/admin/orders/${encodeURIComponent(ord.id)}/refill`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', ...(adminHeaders ? adminHeaders() : {}) },
+                              });
+                              const j = await r.json().catch(() => ({}));
+                              if (!r.ok) throw new Error(j.error || 'Refill failed');
+                              showAdminToast('success', `♻️ Refill রিকোয়েস্ট পাঠানো হয়েছে! (#${j.refillId || ''})`);
+                              onReloadOverview?.();
+                            } catch (e) {
+                              showAdminToast('error', `❌ ${e.message}`);
+                            }
+                          }}
+                          className="h-8 rounded-lg bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-cyan-700 text-[10.5px] font-black cursor-pointer"
+                        >
+                          ♻️ API Refill {ord.refillId ? '✓' : ''}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const r = await fetch(`/api/admin/orders/${encodeURIComponent(ord.id)}/provider-cancel`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', ...(adminHeaders ? adminHeaders() : {}) },
+                              });
+                              const j = await r.json().catch(() => ({}));
+                              if (!r.ok) throw new Error(j.error || 'API Cancel failed');
+                              showAdminToast('success', '🚫 API Cancel রিকোয়েস্ট পাঠানো হয়েছে!');
+                              onReloadOverview?.();
+                            } catch (e) {
+                              showAdminToast('error', `❌ ${e.message}`);
+                            }
+                          }}
+                          className="h-8 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10.5px] font-black cursor-pointer"
+                        >
+                          🚫 API Cancel
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -1539,7 +1584,7 @@ export default function AdminPanel({
                       type="text"
                       value={provUrlDraft}
                       onChange={(e) => setProvUrlDraft(e.target.value)}
-                      placeholder="https://disneysmm.com/api/v2"
+                      placeholder="https://my.smmgen.com/api/v2"
                       className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[12px] font-mono font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
                     />
                   </div>
@@ -1551,7 +1596,7 @@ export default function AdminPanel({
                       type="password"
                       value={provKeyDraft}
                       onChange={(e) => setProvKeyDraft(e.target.value)}
-                      placeholder={smmProvider?.hasApiKey ? 'নতুন Key দিতে চাইলে এখানে বসান (খালি রাখলে আগেরটাই থাকবে)' : 'dsmm_tok_... এখানে পেস্ট করুন'}
+                      placeholder={smmProvider?.hasApiKey ? 'নতুন Key দিতে চাইলে এখানে বসান (খালি রাখলে আগেরটাই থাকবে)' : 'SMMGen API Key এখানে পেস্ট করুন'}
                       className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[12px] font-mono font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
                     />
                   </div>
