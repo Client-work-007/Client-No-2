@@ -989,8 +989,9 @@ export function FundsPage({
     const targetMethod = checkoutMethod || activeMethod;
     if (submittingDep || !targetMethod) return;
     const num = parseFloat(amountBdt);
-    if (!Number.isFinite(num) || num < (targetMethod?.minBdt || 50)) {
-      setErrorMsg(`ন্যূনতম ডিপোজিট ৳${targetMethod?.minBdt || 50} হতে হবে।`);
+    const minDep = targetMethod?.id === 'bkash' || targetMethod?.id === 'nagad' ? 10 : (targetMethod?.minBdt || 50);
+    if (!Number.isFinite(num) || num < minDep) {
+      setErrorMsg(`ন্যূনতম ডিপোজিট ৳${minDep} হতে হবে।`);
       return;
     }
     if (!trxId.trim()) {
@@ -1396,11 +1397,11 @@ export function FundsPage({
                   required
                   value={amountBdt}
                   onChange={(e) => setAmountBdt(e.target.value)}
-                  placeholder={`ন্যূনতম ৳${checkoutMethod.minBdt}`}
+                  placeholder={`ন্যূনতম ৳${checkoutMethod.id === 'bkash' || checkoutMethod.id === 'nagad' ? 10 : checkoutMethod.minBdt}`}
                   className="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-indigo-200 focus:border-indigo-500 focus:outline-none text-[14px] font-black text-slate-900"
                 />
                 <div className="grid grid-cols-4 gap-1.5 mt-2">
-                  {[100, 250, 500, 1000].map((preset) => (
+                  {[10, 100, 500, 1000].map((preset) => (
                     <button
                       key={preset}
                       type="button"

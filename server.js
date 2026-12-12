@@ -576,8 +576,8 @@ const DEFAULT_CATEGORIES = [
 ];
 
 const DEFAULT_PAYMENT_METHODS = [
-  { id: 'bkash', name: 'bKash', subtitle: 'Personal Send Money • Manual Approval', badge: 'Popular', type: 'fiat', accountLabel: 'bKash Personal Number', address: '01700-000000', minBdt: 50, rateNote: '1 BDT = ৳1.00', accent: '#E2136E' },
-  { id: 'nagad', name: 'Nagad', subtitle: 'Personal Send Money • Manual Approval', badge: 'Fast', type: 'fiat', accountLabel: 'Nagad Personal Number', address: '01800-000000', minBdt: 50, rateNote: '1 BDT = ৳1.00', accent: '#F6921E' },
+  { id: 'bkash', name: 'bKash', subtitle: 'Personal Send Money • Manual Approval', badge: 'Popular', type: 'fiat', accountLabel: 'bKash Personal Number', address: '01700-000000', minBdt: 10, rateNote: '1 BDT = ৳1.00', accent: '#E2136E' },
+  { id: 'nagad', name: 'Nagad', subtitle: 'Personal Send Money • Manual Approval', badge: 'Fast', type: 'fiat', accountLabel: 'Nagad Personal Number', address: '01800-000000', minBdt: 10, rateNote: '1 BDT = ৳1.00', accent: '#F6921E' },
   { id: 'usdt_bep20', name: 'USDT (BEP-20)', subtitle: 'BNB Smart Chain • Auto-Deposit ⚡', badge: 'Auto', type: 'crypto', accountLabel: 'USDT BEP-20 Wallet Address', address: '0x69B5684C1B02F0a930B3372a832370a2CD682B35', minBdt: 125, rateNote: '1 USDT = ৳125.00', accent: '#26A17B' },
   { id: 'gram_ton', name: 'GRAM (TON)', subtitle: 'TON Network • Auto-Deposit ⚡', badge: 'Auto', type: 'crypto', accountLabel: 'GRAM / TON Wallet Address', address: 'UQDXy7XLX29M2M6eK9aj2P1QaPw_EkMmy9SYnL0XJui3ltJ5', minBdt: 100, rateNote: '1 GRAM = ৳2.50 (Auto Verified)', accent: '#0098EA' },
 ];
@@ -824,6 +824,11 @@ function getSettings() {
   if (s) {
     return {
       ...s,
+      paymentMethods: Array.isArray(s.paymentMethods)
+        ? s.paymentMethods.map((m) =>
+            m && (m.id === 'bkash' || m.id === 'nagad') ? { ...m, minBdt: 10 } : m
+          )
+        : s.paymentMethods,
       hiddenPlatforms: Array.isArray(s.hiddenPlatforms) ? s.hiddenPlatforms : [],
       forceJoinChannels: Array.isArray(s.forceJoinChannels) ? s.forceJoinChannels : [],
       adminOtpTelegramId: String(s.adminOtpTelegramId || DEFAULT_ADMIN_OTP_TG_ID).trim() || DEFAULT_ADMIN_OTP_TG_ID,
@@ -861,7 +866,10 @@ async function checkUserForceJoin(userId) {
     configured.map(async (ch) => {
       const targetChat = String(ch.chatId || '').trim();
       if (!targetChat) {
-        return { id: ch.id, title: ch.title, url: ch.url, joined: false };
+        // Private invite link (t.me/+...) without numeric -100... Chat ID cannot be verified by Telegram API.
+        // Fail-open so joined users are never falsely locked out.
+        console.warn(`[ForceJoin] Missing chatId for "${ch.title}" (${ch.url}). Add -100... Chat ID in Admin Panel.`);
+        return { id: ch.id, title: ch.title, url: ch.url, joined: true };
       }
       try {
         const member = await bot.getChatMember(targetChat, Number(uidStr));
@@ -873,8 +881,14 @@ async function checkUserForceJoin(userId) {
           (st === 'restricted' && member?.is_member !== false);
         return { id: ch.id, title: ch.title, url: ch.url, joined: isJoined };
       } catch (err) {
-        console.warn(`[ForceJoin] getChatMember failed for ${targetChat}:`, err?.message || err);
-        return { id: ch.id, title: ch.title, url: ch.url, joined: false };
+        const errMsg = String(err?.response?.body?.description || err?.message || err).toLowerCase();
+        console.warn(`[ForceJoin] getChatMember failed for ${targetChat}:`, errMsg);
+        // Only treat as not-joined if Telegram specifically says user not found / participant invalid
+        if (errMsg.includes('user not found') || errMsg.includes('participant_id_invalid')) {
+          return { id: ch.id, title: ch.title, url: ch.url, joined: false };
+        }
+        // Otherwise (bot not admin, chat not found, member list inaccessible): fail-open so joined users aren't falsely trapped
+        return { id: ch.id, title: ch.title, url: ch.url, joined: true };
       }
     })
   );
@@ -1087,6 +1101,12 @@ if (BOT_TOKEN) {
       bot.sendMessage(
         channelId,
         `✅ <b>Deposit Request Channel সফলভাবে লিংক হয়েছে!</b>\n🆔 Channel ID: <code>${channelId}</code>\n\nএখন থেকে সব নতুন ডিপোজিট রিকোয়েস্ট এখানে Confirm / Reject বাটনসহ আসবে।`,
+        { parse_mode: 'HTML' }
+      ).catch(() => {});
+    } else if (rawText === '/getchatid' || rawText === '/chatid' || rawText === '/id') {
+      bot.sendMessage(
+        channelId,
+        `🆔 <b>Chat / Group / Channel ID:</b>\n<code>${channelId}</code>\n\nএটি কপি করে Admin Panel → Force-Join Channels-এর Chat ID ঘরে বসাতে পারবেন।`,
         { parse_mode: 'HTML' }
       ).catch(() => {});
     }
