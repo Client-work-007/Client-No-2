@@ -60,11 +60,20 @@ const scrollPageTop = () => {
 /* ============================================================================
    1. ORDERS PAGE (Video 00:27–00:29 Layout + Custom Indigo/Cyan Palette)
    ============================================================================ */
-export function OrdersPage({ orders, formatPrice, onRefreshToast }) {
+export function OrdersPage({ orders, formatPrice, onRefreshToast, onLiveSyncOrders }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [copiedField, setCopiedField] = useState('');
+
+  useEffect(() => {
+    if (!onLiveSyncOrders) return;
+    onLiveSyncOrders();
+    const timer = setInterval(() => {
+      onLiveSyncOrders();
+    }, 15000);
+    return () => clearInterval(timer);
+  }, []);
 
   const copyVal = (label, val) => {
     if (!val) return;
@@ -356,8 +365,11 @@ export function OrdersPage({ orders, formatPrice, onRefreshToast }) {
                       </span>
                     )}
                   </div>
-                  <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-black border ${statusPillStyle(ord.status)}`}>
-                    {ord.status}
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-black border inline-flex items-center gap-1 ${statusPillStyle(ord.status)}`}>
+                    {ord.providerOrderId && (ord.status === 'Pending' || ord.status === 'Processing') && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
+                    )}
+                    <span>{ord.providerStatus || ord.status}</span>
                   </span>
                 </div>
 
@@ -388,9 +400,25 @@ export function OrdersPage({ orders, formatPrice, onRefreshToast }) {
                     )}
                   </div>
                 ) : (
-                  <p className="text-[11px] font-semibold text-indigo-600/90 truncate bg-indigo-50/50 px-2.5 py-1 rounded-lg">
-                    🔗 {ord.link}
-                  </p>
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-semibold text-indigo-600/90 truncate bg-indigo-50/50 px-2.5 py-1 rounded-lg">
+                      🔗 {ord.link}
+                    </p>
+                    {ord.providerOrderId && (ord.startCount !== undefined || ord.remains !== undefined) && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold">
+                        {ord.startCount !== undefined && (
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
+                            Start: {ord.startCount}
+                          </span>
+                        )}
+                        {ord.remains !== undefined && (
+                          <span className="px-2 py-0.5 rounded-md bg-cyan-50 text-cyan-700 border border-cyan-100">
+                            Remains: {ord.remains}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 <div className="flex items-center justify-between text-[11.5px] pt-1 border-t border-slate-100">

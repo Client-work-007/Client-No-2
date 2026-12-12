@@ -1459,65 +1459,96 @@ export default function AdminPanel({
                       </p>
                     )}
 
-                    <div className="grid grid-cols-4 gap-1.5 pt-1">
-                      {['Pending', 'Processing', 'Completed', 'Cancelled'].map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          onClick={() => onUpdateOrderStatus(ord.id, st)}
-                          className={`h-8 rounded-lg text-[10px] font-black transition cursor-pointer border ${
-                            ord.status === st
-                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                              : 'bg-slate-50 text-slate-600 border-slate-200'
-                          }`}
-                        >
-                          {st}
-                        </button>
-                      ))}
-                    </div>
-
-                    {ord.providerOrderId && (
-                      <div className="grid grid-cols-2 gap-1.5 pt-1">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              const r = await fetch(`/api/admin/orders/${encodeURIComponent(ord.id)}/refill`, {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json', ...(adminHeaders ? adminHeaders() : {}) },
-                              });
-                              const j = await r.json().catch(() => ({}));
-                              if (!r.ok) throw new Error(j.error || 'Refill failed');
-                              showAdminToast('success', `♻️ Refill রিকোয়েস্ট পাঠানো হয়েছে! (#${j.refillId || ''})`);
-                              onReloadOverview?.();
-                            } catch (e) {
-                              showAdminToast('error', `❌ ${e.message}`);
-                            }
-                          }}
-                          className="h-8 rounded-lg bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-cyan-700 text-[10.5px] font-black cursor-pointer"
-                        >
-                          ♻️ API Refill {ord.refillId ? '✓' : ''}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              const r = await fetch(`/api/admin/orders/${encodeURIComponent(ord.id)}/provider-cancel`, {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json', ...(adminHeaders ? adminHeaders() : {}) },
-                              });
-                              const j = await r.json().catch(() => ({}));
-                              if (!r.ok) throw new Error(j.error || 'API Cancel failed');
-                              showAdminToast('success', '🚫 API Cancel রিকোয়েস্ট পাঠানো হয়েছে!');
-                              onReloadOverview?.();
-                            } catch (e) {
-                              showAdminToast('error', `❌ ${e.message}`);
-                            }
-                          }}
-                          className="h-8 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10.5px] font-black cursor-pointer"
-                        >
-                          🚫 API Cancel
-                        </button>
+                    {ord.providerOrderId ? (
+                      <div className="space-y-2 pt-1">
+                        <div className="rounded-xl bg-cyan-50/80 border border-cyan-200 px-3 py-2 flex items-center justify-between gap-2 text-[10.5px]">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                            <span className="font-black text-cyan-900 truncate">
+                              Auto API Status: {ord.providerStatus || ord.status}
+                            </span>
+                          </div>
+                          {(ord.startCount !== undefined || ord.remains !== undefined) && (
+                            <span className="font-bold text-cyan-700 shrink-0">
+                              {ord.startCount !== undefined ? `Start: ${ord.startCount}` : ''}
+                              {ord.startCount !== undefined && ord.remains !== undefined ? ' · ' : ''}
+                              {ord.remains !== undefined ? `Rem: ${ord.remains}` : ''}
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const out = await onSyncProviderOrders?.();
+                                showAdminToast('success', `🔄 লাইভ API স্ট্যাটাস সিঙ্ক হয়েছে (${out?.updated || 0}টি আপডেট)`);
+                              } catch (e) {
+                                showAdminToast('error', `❌ ${e.message}`);
+                              }
+                            }}
+                            className="h-8 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[10px] font-black cursor-pointer"
+                          >
+                            🔄 Live Check
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const r = await fetch(`/api/admin/orders/${encodeURIComponent(ord.id)}/refill`, {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json', ...(adminHeaders ? adminHeaders() : {}) },
+                                });
+                                const j = await r.json().catch(() => ({}));
+                                if (!r.ok) throw new Error(j.error || 'Refill failed');
+                                showAdminToast('success', `♻️ Refill রিকোয়েস্ট পাঠানো হয়েছে! (#${j.refillId || ''})`);
+                                onReloadOverview?.();
+                              } catch (e) {
+                                showAdminToast('error', `❌ ${e.message}`);
+                              }
+                            }}
+                            className="h-8 rounded-lg bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-cyan-700 text-[10px] font-black cursor-pointer"
+                          >
+                            ♻️ Refill {ord.refillId ? '✓' : ''}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const r = await fetch(`/api/admin/orders/${encodeURIComponent(ord.id)}/provider-cancel`, {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json', ...(adminHeaders ? adminHeaders() : {}) },
+                                });
+                                const j = await r.json().catch(() => ({}));
+                                if (!r.ok) throw new Error(j.error || 'API Cancel failed');
+                                showAdminToast('success', '🚫 API Cancel রিকোয়েস্ট পাঠানো হয়েছে!');
+                                onReloadOverview?.();
+                              } catch (e) {
+                                showAdminToast('error', `❌ ${e.message}`);
+                              }
+                            }}
+                            className="h-8 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10px] font-black cursor-pointer"
+                          >
+                            🚫 API Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-4 gap-1.5 pt-1">
+                        {['Pending', 'Processing', 'Completed', 'Cancelled'].map((st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => onUpdateOrderStatus(ord.id, st)}
+                            className={`h-8 rounded-lg text-[10px] font-black transition cursor-pointer border ${
+                              ord.status === st
+                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                : 'bg-slate-50 text-slate-600 border-slate-200'
+                            }`}
+                          >
+                            {st}
+                          </button>
+                        ))}
                       </div>
                     )}
                   </div>

@@ -1972,9 +1972,26 @@ export default function App() {
             <OrdersPage
               orders={orders}
               formatPrice={formatPrice}
+              onLiveSyncOrders={async () => {
+                try {
+                  const res = await apiJson(`/api/orders/live-sync?userId=${encodeURIComponent(tgUser.id)}`);
+                  if (res?.success) {
+                    if (Array.isArray(res.orders)) setOrders(res.orders);
+                    if (res.user) setBalanceBdt(Number(res.user.balanceBdt || 0));
+                  }
+                } catch (_) {}
+              }}
               onRefreshToast={async () => {
-                await loadBootstrap();
-                showToast('success', 'অর্ডার স্ট্যাটাস আপডেট করা হয়েছে ✅');
+                try {
+                  const res = await apiJson(`/api/orders/live-sync?userId=${encodeURIComponent(tgUser.id)}`);
+                  if (res?.success) {
+                    if (Array.isArray(res.orders)) setOrders(res.orders);
+                    if (res.user) setBalanceBdt(Number(res.user.balanceBdt || 0));
+                  }
+                } catch (_) {
+                  await loadBootstrap();
+                }
+                showToast('success', 'লাইভ API অর্ডার স্ট্যাটাস আপডেট হয়েছে ✅');
               }}
             />
           )}

@@ -283,19 +283,33 @@ function getAllEffectiveCategories() {
   return manualCats;
 }
 
-async function syncActiveProviderOrders() {
+const userOrderSyncTimestamps = new Map(); // userId -> lastSyncMs
+
+async function syncActiveProviderOrders(filterUserId = null) {
   const cfg = getSmmProviderConfig();
   if (!cfg.enabled || !cfg.apiUrl || !cfg.apiKey) return { checked: 0, updated: 0 };
 
+  if (filterUserId) {
+    const key = String(filterUserId);
+    const last = userOrderSyncTimestamps.get(key) || 0;
+    if (Date.now() - last < 10000) {
+      return { checked: 0, updated: 0, throttled: true };
+    }
+    userOrderSyncTimestamps.set(key, Date.now());
+  }
+
   const activeOrders = Array.from(memStore.orders.values()).filter(
-    (o) => o.providerOrderId && (o.status === 'Pending' || o.status === 'Processing')
+    (o) =>
+      o.providerOrderId &&
+      (o.status === 'Pending' || o.status === 'Processing') &&
+      (!filterUserId || String(o.userId) === String(filterUserId))
   );
   let updated = 0;
 
   const batchOrders = activeOrders.slice(0, 40);
   if (batchOrders.length === 0) return { checked: 0, updated: 0 };
 
-  // Support both batch `orders=id1,id2` (Fairst Smm BD) and single `order=id` fallback
+  // Support both batch `orders=id1,id2` and single `order=id` fallback
   let statusMap = {};
   if (batchOrders.length > 1) {
     const batchRes = await callSmmProvider(
@@ -322,13 +336,21 @@ async function syncActiveProviderOrders() {
     else if (low === 'canceled' || low === 'cancelled' || low === 'refunded') mappedStatus = 'Cancelled';
     else if (low === 'partial') mappedStatus = 'Completed';
     else if (low === 'in progress' || low === 'processing') mappedStatus = 'Processing';
+    else if (low === 'pending') mappedStatus = 'Pending';
 
-    const changed = mappedStatus !== ord.status || ord.providerStatus !== pStatus;
+    const nextStart = stData.start_count !== undefined ? String(stData.start_count) : ord.startCount;
+    const nextRemains = stData.remains !== undefined ? String(stData.remains) : ord.remains;
+    const changed =
+      mappedStatus !== ord.status ||
+      ord.providerStatus !== pStatus ||
+      nextStart !== ord.startCount ||
+      nextRemains !== ord.remains;
     if (!changed) continue;
 
+    const prevStatus = ord.status;
     ord.providerStatus = pStatus;
-    if (stData.start_count !== undefined) ord.startCount = String(stData.start_count);
-    if (stData.remains !== undefined) ord.remains = String(stData.remains);
+    if (nextStart !== undefined) ord.startCount = nextStart;
+    if (nextRemains !== undefined) ord.remains = nextRemains;
     ord.updatedAt = formatBdTime();
 
     if (mappedStatus === 'Cancelled' && !ord.refunded) {
@@ -353,7 +375,23 @@ async function syncActiveProviderOrders() {
     await dbSet('orders', ord.id, ord);
     updated += 1;
 
-    if (bot && /^\d+$/.test(String(ord.userId)) && (mappedStatus === 'Completed' || mappedStatus === 'Cancelled')) {
+    // Live-update Telegram Order Channel message if linked
+    if (bot && ord.channelChatId && ord.channelMessageId) {
+      const chBanner =
+        mappedStatus === 'Completed'
+          ? `✅ <b>Status:</b> ${escapeHtml(pStatus)} (API Auto Completed)`
+          : mappedStatus === 'Cancelled'
+          ? `❌ <b>Status:</b> ${escapeHtml(pStatus)} (API Cancelled & Auto Refunded)`
+          : `⚡ <b>Status:</b> ${escapeHtml(pStatus)} (Live API)`;
+      bot.editMessageText(buildOrderChannelHtml(ord, chBanner), {
+        chat_id: ord.channelChatId,
+        message_id: ord.channelMessageId,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+      }).catch(() => {});
+    }
+
+    if (bot && /^\d+$/.test(String(ord.userId)) && prevStatus !== mappedStatus && (mappedStatus === 'Completed' || mappedStatus === 'Cancelled')) {
       const msg =
         mappedStatus === 'Completed'
           ? `✅ <b>আপনার অর্ডার সম্পন্ন হয়েছে!</b>\n🆔 Order ID: <code>${escapeHtml(ord.id)}</code>\n⚡ Service: ${escapeHtml(ord.serviceName)}`
@@ -1077,6 +1115,13 @@ if (BOT_TOKEN) {
         }).catch(() => {});
       } else if (action === 'ord_accept') {
         const ordCheck = memStore.orders.get(String(targetId));
+        if (ordCheck?.providerOrderId) {
+          await bot.answerCallbackQuery(query.id, {
+            text: '⚡ এটি Auto API অর্ডার — স্ট্যাটাস API থেকে রিয়েল-টাইম অটো আপডেট হবে!',
+            show_alert: true,
+          }).catch(() => {});
+          return;
+        }
         if (ordCheck?.orderType === 'premium') {
           await bot.answerCallbackQuery(query.id, {
             text: '🔐 Premium অর্ডার Admin Panel থেকে Username/Password দিয়ে ডেলিভারি করুন!',
@@ -1090,6 +1135,14 @@ if (BOT_TOKEN) {
           show_alert: !res.ok,
         }).catch(() => {});
       } else if (action === 'ord_reject') {
+        const ordCheck = memStore.orders.get(String(targetId));
+        if (ordCheck?.providerOrderId) {
+          await bot.answerCallbackQuery(query.id, {
+            text: '⚡ এটি Auto API অর্ডার — Admin ম্যানুয়ালি Decline করতে পারবে না, API থেকে অটো আপডেট হবে!',
+            show_alert: true,
+          }).catch(() => {});
+          return;
+        }
         const res = await updateOrderStatusById(targetId, 'Cancelled');
         await bot.answerCallbackQuery(query.id, {
           text: res.ok ? `❌ Order Rejected & ৳${res.order.chargeBdt} Refunded!` : res.error,
@@ -1156,11 +1209,12 @@ function buildOrderChannelHtml(ord, statusBanner = '') {
     return lines.join('\n');
   }
 
-  return [
-    `🛒 <b>NEW ORDER REQUEST</b>`,
+  const lines = [
+    ord.providerOrderId ? `⚡ <b>NEW AUTO-API ORDER</b>` : `🛒 <b>NEW ORDER REQUEST</b>`,
     `<i>${escapeHtml(BRAND_NAME)}</i>`,
     '',
     `🆔 <b>Order ID:</b> <code>${escapeHtml(ord.id)}</code>`,
+    ...(ord.providerOrderId ? [`🔌 <b>API Order ID:</b> <code>#${escapeHtml(ord.providerOrderId)}</code>`] : []),
     `👤 <b>User:</b> ${escapeHtml(ord.userName)} (<code>${escapeHtml(ord.userId)}</code>)`,
     '',
     `⚡ <b>Service:</b>`,
@@ -1173,8 +1227,12 @@ function buildOrderChannelHtml(ord, statusBanner = '') {
     `💰 <b>Charge:</b> <b>৳${Number(ord.chargeBdt).toFixed(2)}</b>`,
     `🕒 <b>Time:</b> ${escapeHtml(ord.createdAt)}`,
     '',
-    statusBanner || '⏳ <b>Status:</b> Pending Admin Action',
-  ].join('\n');
+    statusBanner ||
+      (ord.providerOrderId
+        ? `⚡ <b>Status:</b> Live Auto API (${escapeHtml(ord.providerStatus || ord.status)}) — API থেকে রিয়েল-টাইম আপডেট হবে`
+        : '⏳ <b>Status:</b> Pending Admin Action'),
+  ];
+  return lines.join('\n');
 }
 
 async function postDepositToChannel(dep) {
@@ -1213,6 +1271,8 @@ async function postOrderToChannel(ord) {
             [{ text: '❌ Reject & Refund', callback_data: `ord_reject:${ord.id}` }],
           ],
         }
+      : ord.providerOrderId
+      ? undefined
       : {
           inline_keyboard: [[
             { text: '✅ Order Accepted', callback_data: `ord_accept:${ord.id}` },
@@ -1220,11 +1280,13 @@ async function postOrderToChannel(ord) {
           ]],
         };
 
-    const sent = await bot.sendMessage(chId, buildOrderChannelHtml(ord), {
+    const sendOpts = {
       parse_mode: 'HTML',
       disable_web_page_preview: true,
-      reply_markup: replyMarkup,
-    });
+    };
+    if (replyMarkup) sendOpts.reply_markup = replyMarkup;
+
+    const sent = await bot.sendMessage(chId, buildOrderChannelHtml(ord), sendOpts);
     if (sent?.message_id) {
       ord.channelMessageId = sent.message_id;
       ord.channelChatId = chId;
@@ -1464,6 +1526,21 @@ app.post('/api/force-join/verify', async (req, res) => {
     return res.json({ success: true, ...result });
   } catch (e) {
     return res.status(500).json({ error: 'চ্যানেল ভেরিফাই করতে সমস্যা হয়েছে।' });
+  }
+});
+
+app.get('/api/orders/live-sync', async (req, res) => {
+  try {
+    const uid = String(req.query.userId || '').trim();
+    if (!uid) return res.status(400).json({ error: 'userId required' });
+    await syncActiveProviderOrders(uid);
+    const userOrders = Array.from(memStore.orders.values())
+      .filter((o) => String(o.userId) === uid)
+      .sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    const user = memStore.users.get(uid) || null;
+    return res.json({ success: true, orders: userOrders, user });
+  } catch (e) {
+    return res.status(500).json({ error: e.message });
   }
 });
 
@@ -2514,6 +2591,12 @@ app.post('/api/admin/deposits/:id/reject', async (req, res) => {
 });
 
 app.post('/api/admin/orders/:id/status', async (req, res) => {
+  const existingOrd = memStore.orders.get(String(req.params.id));
+  if (existingOrd?.providerOrderId) {
+    return res.status(400).json({
+      error: '⚡ এটি Auto API অর্ডার — অ্যাডমিন ম্যানুয়ালি Approve/Decline করতে পারবে না, API থেকে রিয়েল-টাইম আপডেট হবে।',
+    });
+  }
   const out = await updateOrderStatusById(req.params.id, req.body?.status);
   if (!out.ok) return res.status(400).json(out);
   res.json({ success: true, ...out });
@@ -3042,8 +3125,8 @@ initStore().then(() => {
       .catch(() => {});
   }
 
-  // Background order status sync every 2 minutes
+  // Background order status sync every 30 seconds for real-time API status updates
   setInterval(() => {
     syncActiveProviderOrders().catch(() => {});
-  }, 2 * 60 * 1000);
+  }, 30 * 1000);
 });
