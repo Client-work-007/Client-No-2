@@ -62,11 +62,11 @@ function maskSecretKey(k) {
 }
 
 const DEFAULT_SMM_PROVIDER = {
-  name: 'SMMGen',
-  apiUrl: String(process.env.SMM_PROVIDER_URL || 'https://my.smmgen.com/api/v2').trim(),
+  name: 'SmmZeo',
+  apiUrl: String(process.env.SMM_PROVIDER_URL || 'https://smmzeo.shop/api.v2').trim(),
   apiKey: String(process.env.SMM_PROVIDER_API_KEY || '').trim(),
   enabled: false,
-  currency: 'USD',
+  currency: 'BDT',
   usdToBdt: 125,
   profitPercent: 20,
   autoForwardOrders: true,
@@ -163,7 +163,11 @@ async function callSmmProvider(params = {}, overrideCfg = null) {
   try {
     const body = new URLSearchParams({ key: cfg.apiKey, ...params }).toString();
     const resp = await axios.post(cfg.apiUrl, body, {
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Accept': 'application/json',
+        'User-Agent': 'RonukSmmPanel/2.0',
+      },
       timeout: 25000,
     });
     if (resp.data && (resp.data.error || resp.data.status === 'error' || resp.data.status === 'fail')) {

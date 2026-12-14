@@ -181,8 +181,8 @@ export default function AdminPanel({
   const [otpTgDraft, setOtpTgDraft] = useState(String(adminOtpTelegramId || '8799135330'));
   const [savingOtpTg, setSavingOtpTg] = useState(false);
 
-  // SMM Provider API v2 (SMMGen) Draft State
-  const [provUrlDraft, setProvUrlDraft] = useState(smmProvider?.apiUrl || 'https://my.smmgen.com/api/v2');
+  // SMM Provider API v2 (SmmZeo) Draft State
+  const [provUrlDraft, setProvUrlDraft] = useState(smmProvider?.apiUrl || 'https://smmzeo.shop/api.v2');
   const [provKeyDraft, setProvKeyDraft] = useState('');
   const [provEnabled, setProvEnabled] = useState(Boolean(smmProvider?.enabled));
   const [provAutoForward, setProvAutoForward] = useState(smmProvider?.autoForwardOrders !== false);
@@ -1615,7 +1615,7 @@ export default function AdminPanel({
                       type="text"
                       value={provUrlDraft}
                       onChange={(e) => setProvUrlDraft(e.target.value)}
-                      placeholder="https://my.smmgen.com/api/v2"
+                      placeholder="https://smmzeo.shop/api.v2"
                       className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[12px] font-mono font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
                     />
                   </div>
@@ -1627,7 +1627,7 @@ export default function AdminPanel({
                       type="password"
                       value={provKeyDraft}
                       onChange={(e) => setProvKeyDraft(e.target.value)}
-                      placeholder={smmProvider?.hasApiKey ? 'নতুন Key দিতে চাইলে এখানে বসান (খালি রাখলে আগেরটাই থাকবে)' : 'SMMGen API Key এখানে পেস্ট করুন'}
+                      placeholder={smmProvider?.hasApiKey ? 'নতুন Key দিতে চাইলে এখানে বসান (খালি রাখলে আগেরটাই থাকবে)' : 'SmmZeo API Key এখানে পেস্ট করুন'}
                       className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-indigo-200 text-[12px] font-mono font-bold text-slate-900 focus:outline-none focus:border-indigo-500"
                     />
                   </div>
